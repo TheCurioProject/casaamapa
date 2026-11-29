@@ -2,15 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDays,
-  calculateBookingQuote,
-  calculateWebsitePaymentAmountCents,
+  BookingValidationError,
   nightsBetween,
   parseDateOnly,
+  shouldPreserveSettledBooking,
   toDateOnly,
+  validateGuest,
 } from '../lib/booking';
-import { parseIcalBlocks } from '../lib/ical-sync';
+import { calendarDateKey, propertyCalendarDate, propertyDateKey } from '../lib/calendar-dates';
 import { getInvoiceHtml } from '../lib/invoice-template';
-import { shouldPreserveSettledBooking } from '../lib/payment-processing';
+import { guestError } from '../lib/web-booking';
 
 test('date-only booking math preserves a one-night stay', () => {
   const checkIn = parseDateOnly('2030-01-10');
@@ -20,72 +21,25 @@ test('date-only booking math preserves a one-night stay', () => {
 });
 
 test('invalid calendar dates are rejected', () => {
-  assert.throws(() => parseDateOnly('2030-02-30'), /no existe/);
-  assert.throws(() => parseDateOnly('01-10-2030'), /formato/);
+  assert.throws(() => parseDateOnly('2030-02-30'), BookingValidationError);
+  assert.throws(() => parseDateOnly('10/01/2030'), BookingValidationError);
 });
 
-test('iCal DTEND is converted from exclusive to inclusive exactly once', () => {
-  const text = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'BEGIN:VEVENT',
-    'UID:ota-123@example.com',
-    'DTSTART;VALUE=DATE:20300110',
-    'DTEND;VALUE=DATE:20300113',
-    'SUMMARY:Reserved',
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ].join('\r\n');
-  const blocks = parseIcalBlocks(text, 'tierra', 'https://calendar.example.com/feed.ics');
-  assert.equal(blocks.length, 1);
-  assert.equal(toDateOnly(blocks[0].startDate), '2030-01-10');
-  assert.equal(toDateOnly(blocks[0].endDate), '2030-01-12');
-});
-
-test('iCal import ignores Casa Amapa exports to prevent loops', () => {
-  const text = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'BEGIN:VEVENT',
-    'UID:booking-1@casaamapa.com',
-    'DTSTART;VALUE=DATE:20300110',
-    'DTEND;VALUE=DATE:20300111',
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ].join('\r\n');
-  assert.equal(parseIcalBlocks(text, 'tierra', 'https://calendar.example.com/feed.ics').length, 0);
-});
-
-test('website checkout always charges the full quoted amount', () => {
-  assert.equal(calculateWebsitePaymentAmountCents(4200), 420000);
-  assert.throws(() => calculateWebsitePaymentAmountCents(0), /monto de pago válido/);
-});
-
-test('website quote ignores manual deposit settings and persists 100%', async () => {
-  const tx = {
-    unit: {
-      findUnique: async () => ({ id: 'tierra', price: 2000, addStripeCommission: false }),
-    },
-    dailyPrice: {
-      findMany: async () => [],
-    },
-    settings: {
-      findUnique: async () => {
-        throw new Error('Manual settings must not be queried by website checkout');
-      },
-    },
-  };
-
-  const quote = await calculateBookingQuote(
-    tx as never,
-    'tierra',
-    parseDateOnly('2030-01-10'),
-    parseDateOnly('2030-01-12'),
+test('guest details are cleaned and checked before CALA is asked', () => {
+  assert.deepEqual(
+    validateGuest({ guestName: '  Lucía   Pérez ', guestEmail: ' Lucia@Example.MX ', guestPhone: '+52 3221234567', guests: 2 }),
+    { guestName: 'Lucía Pérez', guestEmail: 'lucia@example.mx', guestPhone: '+52 3221234567' },
   );
+  assert.throws(() => validateGuest({ guestName: 'L', guestEmail: 'a@b.mx', guestPhone: '+52 3221234567', guests: 2 }), /nombre/);
+  assert.throws(() => validateGuest({ guestName: 'Lucía', guestEmail: 'nope', guestPhone: '+52 3221234567', guests: 2 }), /correo/);
+  assert.throws(() => validateGuest({ guestName: 'Lucía', guestEmail: 'a@b.mx', guestPhone: '+52 3221234567', guests: 0 }), /huéspedes/);
+});
 
-  assert.equal(quote.totalPrice, 4000);
-  assert.equal(quote.depositPercentage, 100);
-  assert.equal(quote.paymentAmountCents, 400000);
+test('what CALA refuses reaches the guest in plain words; other failures stay errors', () => {
+  assert.throws(() => guestError(new Error('amapa_web_hold: UNIT_CONFLICT')), (error: unknown) =>
+    error instanceof BookingValidationError && /ya no están disponibles/.test(error.message));
+  assert.throws(() => guestError(new Error('amapa_web_hold: RATE_RESTRICTION')), BookingValidationError);
+  assert.throws(() => guestError(new Error('amapa_web_hold: 503')), (error: unknown) => !(error instanceof BookingValidationError));
 });
 
 test('late Stripe events cannot downgrade a settled booking', () => {
@@ -94,6 +48,22 @@ test('late Stripe events cannot downgrade a settled booking', () => {
   assert.equal(shouldPreserveSettledBooking('attention_required', 'canceled'), true);
   assert.equal(shouldPreserveSettledBooking('pending', 'processing'), false);
   assert.equal(shouldPreserveSettledBooking('confirmed', 'succeeded'), false);
+});
+
+test('property today and timestamp labels are stable across midnight in visitor timezones', () => {
+  const instant = new Date('2026-11-03T05:30:00.000Z');
+  assert.equal(propertyDateKey(instant), '2026-11-02');
+  const originalTimezone = process.env.TZ;
+  try {
+    for (const zone of ['UTC', 'Pacific/Auckland', 'America/Los_Angeles']) {
+      process.env.TZ = zone;
+      assert.equal(propertyDateKey(instant), '2026-11-02');
+      assert.equal(calendarDateKey(propertyCalendarDate(instant)), '2026-11-02');
+    }
+  } finally {
+    if (originalTimezone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimezone;
+  }
 });
 
 test('invoice escapes guest input and displays a manual deposit balance', () => {

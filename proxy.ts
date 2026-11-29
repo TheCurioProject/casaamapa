@@ -1,23 +1,26 @@
-import NextAuth from 'next-auth';
-import { authConfig } from './auth.config';
 import createMiddleware from "next-intl/middleware";
+import { NextResponse, type NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
-
-export const { auth } = NextAuth(authConfig);
 
 const intlMiddleware = createMiddleware(routing);
 
-export default auth((req) => {
-  const isAdminRoute = req.nextUrl.pathname.startsWith('/admin');
-  
-  // Skip intl for admin routes
-  if (isAdminRoute) {
-    return; // Let Auth.js callbacks in auth.config.ts handle redirects for /admin
-  }
+/** CALA: the admin panel, its password reset and the embeddable calendar. */
+const CALA = /^\/(admin|cala)(\/|$)/;
 
-  // Use next-intl for all other routes
-  return intlMiddleware(req);
-});
+export default function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  // CALA signs in with Supabase on its own and its URLs end in "/".
+  if (CALA.test(pathname)) return NextResponse.next();
+  // next.config skips the automatic trailing-slash redirects for CALA; the
+  // public site keeps a single URL per page.
+  if (pathname.length > 1 && pathname.endsWith("/")) {
+    // A plain URL: NextURL would put the slash back.
+    const url = new URL(request.url);
+    url.pathname = pathname.replace(/\/+$/, "");
+    return NextResponse.redirect(url, 308);
+  }
+  return intlMiddleware(request);
+}
 
 export const config = {
   // Static files and metadata routes must keep their root URL. Localizing

@@ -1,0 +1,111 @@
+/* "Mi cuenta": one card per thing, words on the left and fields on the right. */
+.cala-admin .account-screen {
+  max-width: 1080px;
+}
+.cala-admin .account-card {
+  display: grid;
+  gap: 18px;
+}
+.cala-admin .account-card-head h2 {
+  margin: 0 0 8px;
+}
+.cala-admin .account-card-head p {
+  margin: 0;
+  line-height: 1.55;
+}
+.cala-admin .account-card-head strong {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.cala-admin .account-card .field input {
+  width: 100%;
+}
+/* The eye follows the theme (it also lives on the light sign-in screen). */
+.cala-admin :is(.account-card, .account-delete) .field button[aria-pressed] {
+  color: var(--muted) !important;
+}
+.cala-admin :is(.account-card, .account-delete) .field button[aria-pressed="true"] {
+  color: var(--accent) !important;
+}
+.cala-admin .account-card .notice {
+  margin: 0 0 16px;
+}
+.cala-admin .account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.cala-admin .account-code input {
+  max-width: 230px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.cala-admin .account-danger {
+  border-color: var(--error-border);
+}
+.cala-admin .account-danger h2 {
+  color: var(--error);
+}
+.cala-admin .account-danger .account-actions {
+  align-self: center;
+}
+.cala-admin .account-delete-space {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--error-border);
+  border-radius: 10px;
+  background: var(--error-bg);
+}
+.cala-admin .account-delete-space.leaving {
+  border-color: var(--border);
+  background: var(--subtle);
+}
+.cala-admin .account-delete-space :is(p, ul) {
+  margin: 6px 0 0;
+  font-size: calc(12px * var(--cala-fs, 1));
+  line-height: 1.55;
+}
+.cala-admin .account-delete-space ul {
+  padding-left: 18px;
+  list-style: disc;
+}
+/* Your name opens your account. */
+.cala-admin .account-link {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.cala-admin .account-link > div {
+  min-width: 0;
+}
+@media (min-width: 1000px) {
+  .cala-admin .account-card {
+    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+    gap: 34px;
+  }
+}
+@media (max-width: 560px) {
+  .cala-admin .account-card .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .cala-admin .account-card .account-actions > .button {
+    flex: 1 1 100%;
+  }
+}
+/* The narrow sidebar only shows the avatar. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .cala-admin .sidebar-footer .account-link {
+    justify-content: center;
+  }
+}
+.cala-admin .account-delete-anon {
+  margin: -6px 0 18px;
+  font-size: calc(11.5px * var(--cala-fs, 1));
+}

@@ -1,17 +1,14 @@
 'use server';
 
-import { prisma } from '@/lib/db';
 import {
   BookingValidationError,
-  calculateBookingQuote,
   CHECKOUT_HOLD_MINUTES,
-  lockAndAssertAvailability,
   parseDateOnly,
-  toDateOnly,
+  validateGuest,
   validateStay,
 } from '@/lib/booking';
 import { getStripe } from '@/lib/stripe';
-import { withBookingTransaction } from '@/lib/booking-transaction';
+import { webAttachIntent, webExpire, webHold } from '@/lib/web-booking';
 
 type CheckoutInput = {
   apartmentId: string;
@@ -23,98 +20,59 @@ type CheckoutInput = {
   guests: number;
 };
 
-function validateGuest(input: CheckoutInput) {
-  const guestName = input.guestName.trim();
-  const guestEmail = input.guestEmail.trim().toLowerCase();
-  const guestPhone = input.guestPhone.trim();
-  if (guestName.length < 2 || guestName.length > 120) {
-    throw new BookingValidationError('Escribe el nombre completo del huésped.');
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail) || guestEmail.length > 254) {
-    throw new BookingValidationError('Escribe un correo electrónico válido.');
-  }
-  if (guestPhone.length < 7 || guestPhone.length > 40) {
-    throw new BookingValidationError('Escribe un teléfono válido.');
-  }
-  if (!Number.isInteger(input.guests) || input.guests < 1 || input.guests > 12) {
-    throw new BookingValidationError('La cantidad de huéspedes no es válida.');
-  }
-  return { guestName, guestEmail, guestPhone };
-}
-
+/**
+ * Website reservations are always paid in full with Stripe. CALA holds the
+ * dates (a pending reservation) and confirms it when the payment arrives.
+ */
 export async function createCheckout(input: CheckoutInput) {
   try {
     const guest = validateGuest(input);
-    const checkIn = parseDateOnly(input.checkIn);
-    const checkOut = parseDateOnly(input.checkOut);
-    validateStay(checkIn, checkOut);
+    validateStay(parseDateOnly(input.checkIn), parseDateOnly(input.checkOut));
 
-    const booking = await withBookingTransaction(async (tx) => {
-      await lockAndAssertAvailability(tx, {
-        apartmentId: input.apartmentId,
-        checkIn,
-        checkOut,
-      });
-      const quote = await calculateBookingQuote(tx, input.apartmentId, checkIn, checkOut);
-      return tx.booking.create({
-        data: {
-          apartmentId: input.apartmentId,
-          checkIn,
-          checkOut,
-          ...guest,
-          guests: input.guests,
-          status: 'pending',
-          depositPercentage: quote.depositPercentage,
-          totalPrice: quote.totalPrice,
-          paymentAmountCents: quote.paymentAmountCents,
-          currency: 'mxn',
-          expiresAt: new Date(Date.now() + CHECKOUT_HOLD_MINUTES * 60 * 1000),
-        },
-        include: { unit: true },
-      });
+    const hold = await webHold({
+      listing: input.apartmentId,
+      arrival: input.checkIn,
+      departure: input.checkOut,
+      people: input.guests,
+      guest: { name: guest.guestName, email: guest.guestEmail, phone: guest.guestPhone },
+      holdMinutes: CHECKOUT_HOLD_MINUTES,
     });
 
     try {
-      const stripe = getStripe();
-      const paymentIntent = await stripe.paymentIntents.create(
+      const paymentIntent = await getStripe().paymentIntents.create(
         {
-          amount: booking.paymentAmountCents!,
-          currency: booking.currency,
+          amount: hold.amountMinor,
+          currency: 'mxn',
           automatic_payment_methods: { enabled: true },
-          receipt_email: booking.guestEmail,
-          description: `Reserva Casa Amapa - ${booking.unit.name}`,
+          receipt_email: guest.guestEmail,
+          description: `Reserva Casa Amapa - ${hold.unitName}`,
           metadata: {
-            bookingId: booking.id,
-            apartmentId: booking.apartmentId,
-            checkIn: toDateOnly(booking.checkIn),
-            checkOut: toDateOnly(booking.checkOut),
+            bookingId: hold.reservationId,
+            confirmationCode: hold.confirmationCode,
+            apartmentId: input.apartmentId,
+            checkIn: input.checkIn,
+            checkOut: input.checkOut,
           },
         },
-        { idempotencyKey: `booking-${booking.id}-payment-v1` },
+        { idempotencyKey: `booking-${hold.reservationId}-payment-v1` },
       );
-
       if (!paymentIntent.client_secret) throw new Error('Stripe did not return a client secret');
-      await prisma.booking.update({
-        where: { id: booking.id },
-        data: { stripePaymentIntentId: paymentIntent.id },
-      });
+      await webAttachIntent(hold.reservationId, paymentIntent.id);
 
       return {
         success: true as const,
-        bookingId: booking.id,
+        bookingId: hold.reservationId,
         clientSecret: paymentIntent.client_secret,
-        totalPrice: booking.totalPrice ?? 0,
-        chargeAmount: (booking.paymentAmountCents ?? 0) / 100,
-        depositPercentage: booking.depositPercentage ?? 100,
+        totalPrice: hold.totalPrice,
+        chargeAmount: hold.amountMinor / 100,
+        depositPercentage: 100,
       };
     } catch (error) {
-      await prisma.booking.update({
-        where: { id: booking.id },
-        data: {
-          status: 'payment_failed',
-          paymentFailureReason: error instanceof Error ? error.message : String(error),
-        },
-      });
+      // Nothing was charged: give the dates back at once.
+      await webExpire(
+        hold.reservationId,
+        `No se pudo iniciar el pago: ${error instanceof Error ? error.message : String(error)}`,
+      ).catch((releaseError) => console.error(`Could not release checkout ${hold.reservationId}:`, releaseError));
       throw error;
     }
   } catch (error) {

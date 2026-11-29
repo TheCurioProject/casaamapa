@@ -1,0 +1,140 @@
+/* ==========================================================================
+   The phone (phone.tsx): shared by the landing and the panel's welcome guide.
+   Needs --pw (its width) and the brand colours and fonts of whoever uses it.
+   ========================================================================== */
+
+.phone {
+  position: relative;
+  width: var(--pw, 300px);
+  aspect-ratio: 9 / 19.2;
+  border-radius: calc(var(--pw) * 0.153);
+  padding: calc(var(--pw) * 0.034);
+  background: linear-gradient(150deg, #35605d, #0b1f1f 38%, #07191a 70%, #2b5552);
+  box-shadow:
+    0 50px 80px -40px rgba(16, 42, 42, 0.6),
+    0 20px 40px -20px rgba(16, 42, 42, 0.35),
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.16),
+    inset 0 0 0 4px #0b1f1f;
+}
+.phone-key {
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: #16302f;
+}
+.phone-key.k1 { left: -2px; top: 21%; height: 5%; }
+.phone-key.k2 { left: -2px; top: 28%; height: 9%; }
+.phone-key.k3 { right: -2px; top: 25%; height: 12%; }
+.phone-glass {
+  /* A scene change is laid out in here and nowhere else. */
+  contain: strict;
+  position: relative;
+  height: 100%;
+  border-radius: calc(var(--pw) * 0.12);
+  overflow: hidden;
+  isolation: isolate;
+}
+.phone-glare {
+  position: absolute;
+  inset: -20% -60%;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 42%, rgba(255, 255, 255, 0.13) 47%, rgba(255, 255, 255, 0.03) 54%, transparent 55%);
+  transform: translateX(6%);
+}
+.phone-screen {
+  container-type: inline-size;
+  position: relative;
+  height: 100%;
+  background: var(--shell);
+  color: var(--ink);
+}
+/* 1u = one pixel of the 278 px design, whatever the real size of the phone. */
+.phone-screen > * {
+  --u: 1px;
+  font-size: calc(var(--u) * 11);
+  line-height: 1.35;
+}
+@supports (width: 1cqw) {
+  .phone-screen > * {
+    --u: calc(100cqw / 278);
+  }
+}
+.ps-status {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(var(--u) * 13) calc(var(--u) * 22) 0;
+  font-weight: 600;
+  transition: color 0.6s;
+}
+.phone-screen.dark .ps-status {
+  color: var(--shell);
+}
+.ps-clock {
+  overflow: hidden;
+  min-width: calc(var(--u) * 32);
+}
+.ps-clock .tick {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  animation: tick 0.6s var(--ease) both;
+}
+@keyframes tick {
+  from { transform: translateY(100%); }
+}
+.ps-signal svg {
+  width: calc(var(--u) * 42);
+}
+.island {
+  position: absolute;
+  z-index: 6;
+  top: calc(var(--u) * 9);
+  left: calc(var(--u) * 18);
+  right: calc(var(--u) * 18);
+  height: calc(var(--u) * 50);
+  color: var(--shell);
+  background: #07191a;
+  clip-path: inset(0 calc(var(--u) * 77) calc(var(--u) * 25) round calc(var(--u) * 13));
+}
+.island.wide {
+  animation: island 3.1s var(--at, 0.4s) cubic-bezier(0.3, 1.25, 0.4, 1) both;
+}
+@keyframes island {
+  0%, 100% { clip-path: inset(0 calc(var(--u) * 77) calc(var(--u) * 25) round calc(var(--u) * 13)); }
+  18%, 84% { clip-path: inset(0 0 0 round calc(var(--u) * 24)); }
+}
+.island > span {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 9);
+  height: 100%;
+  padding: 0 calc(var(--u) * 10);
+  opacity: 0;
+  animation: island-text 3.1s var(--at, 0.4s) both;
+}
+@keyframes island-text {
+  0%, 10%, 88%, 100% { opacity: 0; }
+  24%, 80% { opacity: 1; }
+}
+.island > span > i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--u) * 30);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--pacific-2);
+  font-style: normal;
+  font-weight: 700;
+}
+.island b {
+  display: block;
+  font-size: calc(var(--u) * 11);
+}
+.island small {
+  font-size: calc(var(--u) * 9.5);
+  opacity: 0.75;
+}

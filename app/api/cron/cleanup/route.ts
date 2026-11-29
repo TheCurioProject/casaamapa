@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { reconcilePayments } from '@/lib/reconciliation';
 
+/** Daily on Vercel (vercel.json); cron-job.org can call it more often. */
 export async function GET(request: Request) {
   try {
     const cronSecret = process.env.CRON_SECRET;
@@ -10,11 +11,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     const result = await reconcilePayments();
-    if (result.confirmed > 0 || result.expired > 0) {
-      revalidatePath('/');
-      revalidatePath('/admin/calendar');
-      revalidatePath('/admin/bookings');
-    }
+    if (result.confirmed > 0 || result.expired > 0) revalidatePath('/');
     return NextResponse.json({ message: 'Payment reconciliation completed', result });
   } catch (error) {
     console.error('Error in cleanup cron:', error);

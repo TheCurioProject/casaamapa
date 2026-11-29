@@ -8,32 +8,19 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: qa
-          POSTGRES_PASSWORD: qa
-          POSTGRES_DB: amapa_ci
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U qa -d amapa_ci"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
-      DATABASE_URL: postgresql://qa:qa@127.0.0.1:5432/amapa_ci
-      AUTH_SECRET: local-ci-placeholder-never-for-production
+      # Placeholders: the build only needs them to exist. CALA's SQL tests run
+      # every migration in PGlite (tests/cala/integration), without a server.
+      DATA_BACKEND: supabase
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
       RESEND_API_KEY: re_ci_placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.20.2
+          node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx prisma migrate deploy
       - run: npm run verify
-      - run: npm run test:db
       - run: npm run build

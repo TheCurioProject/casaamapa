@@ -24,8 +24,8 @@ interface BookingUnit {
 }
 
 interface BookingDateInfo {
-  checkIn: Date;
-  checkOut: Date;
+  checkIn: Date | string;
+  checkOut: Date | string;
 }
 
 // Lazy load heavy components
