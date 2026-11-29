@@ -1,4 +1,4 @@
-import { test, expect } from "vitest";
+import { test, expect, vi, afterEach } from "vitest";
 import { LocalPersistenceAdapter } from "@/cala/infrastructure/persistence/local";
 import { seedState } from "../fixtures/seed";
 import { ApplicationService } from "@/cala/application/service";
@@ -107,7 +107,13 @@ test("rates update is atomic on stale preview; nightly restrictions and exact ta
   ).toBe(23267);
   store.close();
 });
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 test("maintenance completion, housekeeping and suspended session revoke are durable mutations", () => {
+  // The development sign-in is blocked on hosts like Vercel (VERCEL=1), where
+  // the build runs these tests: this one simulates a local machine.
+  vi.stubEnv("VERCEL", "");
   const { store, app } = setup();
   const auth = new DevelopmentAuthAdapter(store);
   const token = auth.signIn("user-housekeeping");
