@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdminClient } from "@/cala/infrastructure/supabase/admin";
 import { DomainError } from "@/cala/domain/shared/errors";
-import { bookedEvents, fetchCalendar, parseOtaCalendar } from "./ical-feed";
+import { closingEvents, fetchCalendar, parseOtaCalendar } from "./ical-feed";
 import { serviceRpc } from "@/lib/cala/service-rpc";
 
 export interface SyncResult {
@@ -40,9 +40,9 @@ async function applyLink(admin: SupabaseClient, link: LinkRow): Promise<SyncResu
   let ignored = 0;
   try {
     const all = parseOtaCalendar(await fetchCalendar(link.url));
-    // Only real bookings close dates. Availability marks are dropped here, so
-    // blocks a previous sync created from them are released by the apply step.
-    const booked = bookedEvents(all);
+    // Casa Amapa: bookings and "Not available" periods both close dates
+    // (closingEvents in ./ical-feed).
+    const booked = closingEvents(all);
     ignored = all.filter((e) => !e.cancelled).length - booked.filter((e) => !e.cancelled).length;
     // `confirmed` keeps real OTA bookings apart from echoes of retreat dates.
     events = booked.map(({ uid, arrival, departure, cancelled, confirmed }) => ({ uid, arrival, departure, cancelled, confirmed }));
@@ -93,7 +93,7 @@ export async function syncCalendarBatch(options: { max?: number; every?: number 
             items.push({
               id: link.id,
               hash,
-              events: bookedEvents(parseOtaCalendar(text)).map(({ uid, arrival, departure, cancelled, confirmed }) => ({ uid, arrival, departure, cancelled, confirmed })),
+              events: closingEvents(parseOtaCalendar(text)).map(({ uid, arrival, departure, cancelled, confirmed }) => ({ uid, arrival, departure, cancelled, confirmed })),
             });
         } catch (e) {
           items.push({ id: link.id, failure: e instanceof DomainError ? e.message : "No pudimos leer el calendario." });

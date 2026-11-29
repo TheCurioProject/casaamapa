@@ -50,6 +50,15 @@ export function confirmedBooking(uid: string, summary: string, description: stri
 /** Events that must close dates in CALA. */
 export const bookedEvents = (events: OtaCalendarEvent[]) => events.filter((e) => e.kind === "reservation");
 
+/**
+ * Casa Amapa: everything an OTA closes also closes CALA and the website, as
+ * the old admin did, including Airbnb's "Not available" periods (the host's own
+ * closures there). No echo: the feeds casaamapa.com gives the OTAs leave out
+ * every imported event. Casa completa has no Airbnb calendar connected; if one
+ * is connected one day, its "Not available" marks mirror the apartments.
+ */
+export const closingEvents = (events: OtaCalendarEvent[]) => events;
+
 const hostProviders: [RegExp, CalendarProvider][] = [
   [/(^|\.)airbnb\.(com|cat|[a-z]{2}|com?\.[a-z]{2})$/, "airbnb"],
   [/(^|\.)booking\.com$/, "booking"],
