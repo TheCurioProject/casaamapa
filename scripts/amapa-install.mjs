@@ -19,8 +19,12 @@ if (lookup) throw new Error(`¿Aplicaste las migraciones? ${lookup.message}`);
 
 let owner = existing;
 if (!owner) {
-  const input = createInterface({ input: process.stdin, output: process.stdin.isTTY ? process.stderr : undefined });
-  const password = (await input.question("Contraseña para la cuenta nueva: ")).trim();
+  const input = createInterface({ input: process.stdin, output: process.stdin.isTTY ? process.stderr : undefined, terminal: process.stdin.isTTY });
+  // What is typed is not shown on screen.
+  const ask = input.question("Contraseña para la cuenta nueva (no se muestra): ");
+  input._writeToOutput = () => {};
+  const password = (await ask).trim();
+  process.stderr.write("\n");
   input.close();
   if (password.length < 12) throw new Error("Usa al menos 12 caracteres.");
   const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name } });
