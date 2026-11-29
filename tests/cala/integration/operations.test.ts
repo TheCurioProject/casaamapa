@@ -111,9 +111,10 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 test("maintenance completion, housekeeping and suspended session revoke are durable mutations", () => {
-  // The development sign-in is blocked on hosts like Vercel (VERCEL=1), where
-  // the build runs these tests: this one simulates a local machine.
-  vi.stubEnv("VERCEL", "");
+  // The development sign-in is blocked on hosts like Vercel, where the build
+  // runs these tests: this one simulates a local machine (cala/lib/runtime.ts).
+  for (const [name, value] of Object.entries({ NODE_ENV: "test", APP_ENV: "development", VERCEL: "", CF_PAGES: "", RENDER: "" }))
+    vi.stubEnv(name, value);
   const { store, app } = setup();
   const auth = new DevelopmentAuthAdapter(store);
   const token = auth.signIn("user-housekeeping");
