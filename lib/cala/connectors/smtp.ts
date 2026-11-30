@@ -19,7 +19,7 @@ export { smtpPreset };
 // the app password again.
 function key() {
   const base = process.env.CALA_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base) throw new DomainError("SUPABASE_NOT_CONFIGURED", "No pudimos guardar tu correo de forma segura. Escríbenos desde Soporte.", 503);
+  if (!base) throw new DomainError("SUPABASE_NOT_CONFIGURED", "No pudimos guardar tu correo de forma segura: falta SUPABASE_SERVICE_ROLE_KEY o CALA_SECRET_KEY en Vercel.", 503);
   return createHash("sha256").update(`cala-smtp:${base}`).digest();
 }
 export function sealSecret(plain: string) {

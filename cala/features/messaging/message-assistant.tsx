@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, Modal } from "@/cala/components/ui/primitives";
-import Link from "@/cala/components/ui/panel-link";
 import { useWorkspace } from "@/cala/features/workspace/context";
 import { dateTime } from "@/cala/lib/format";
 import {
@@ -15,6 +14,7 @@ import {
 } from "@/cala/features/integrations/connectors";
 import { copyText, OtaMark } from "@/cala/features/integrations/calendar-assistant";
 import { smtpPreset } from "@/lib/cala/connectors/smtp-presets";
+import { ReceptionSetup } from "./reception-setup";
 import {
   gmailFilter,
   gmailForwardingUrl,
@@ -32,9 +32,9 @@ const steps = ["Tu correo", "Reenvío", "Comprobar", "Responder", "Listo"] as co
 export const SENDER_STEP = 3;
 const mailOtas: ConnectorProvider[] = ["airbnb", "booking", "vrbo", "expedia"];
 /**
- * Connects only OTA guest messages, through e-mail forwarding. Made for hosts:
- * what CALA needs on its side (domain, provider, webhook) is set up by CALA's
- * team and never shown here. Every step is proven with real data.
+ * Connects only OTA guest messages, through e-mail forwarding. While receiving
+ * is off, owners and admins turn it on first (ReceptionSetup: domain and
+ * webhook in Resend). Every step is proven with real data.
  */
 export function MessageAssistant({ onClose, initialStep = 0 }: { onClose: () => void; initialStep?: number }) {
   const { data, can } = useWorkspace();
@@ -183,10 +183,7 @@ export function MessageAssistant({ onClose, initialStep = 0 }: { onClose: () => 
   );
   const help = (
     <p className="muted cx-help">
-      <span>¿Te atoras en algún paso?</span>{" "}
-      <Link href="/admin/soporte" onClick={onClose}>
-        Escríbenos y lo hacemos contigo
-      </Link>
+      <span>¿Te atoras en algún paso? Puedes cerrar y seguir después: tu dirección de CALA no cambia.</span>
     </p>
   );
   const onComputer = (
@@ -214,8 +211,9 @@ export function MessageAssistant({ onClose, initialStep = 0 }: { onClose: () => 
     );
 
   const verified = Boolean(testOk || selfTestOk || firstMessage);
-  // Nobody stays stuck because a test is slow: forwarding works on its own.
-  const canSkipTest = !verified && (selfTestSlow || Boolean(error));
+  // Nobody stays stuck on the test: forwarding (or a script) works on its own
+  // and whatever arrives shows up in Mensajes.
+  const canSkipTest = !verified;
   const canNext = [ready && emailOk && Boolean(app), Boolean(address), verified || canSkipTest, true, true][step];
 
   return (
@@ -242,17 +240,7 @@ export function MessageAssistant({ onClose, initialStep = 0 }: { onClose: () => 
                   <Icon name="spinner" size={16} /> Comprobando…
                 </p>
               ) : !ready ? (
-                <div className="notice">
-                  <p>Estamos terminando de preparar la recepción de mensajes de CALA. No tienes que hacer nada: en cuanto esté lista podrás conectarte aquí.</p>
-                  <div className="row wrap">
-                    <button type="button" className="button secondary" onClick={() => void refresh()}>
-                      <Icon name="sync" size={16} /> Volver a comprobar
-                    </button>
-                    <Link className="button secondary" href="/admin/soporte" onClick={onClose}>
-                      <Icon name="help" size={16} /> Escribir a soporte
-                    </Link>
-                  </div>
-                </div>
+                <ReceptionSetup propertyId={propertyId} canSetup={Boolean(state.mail.canSetup)} onReady={() => void refresh()} />
               ) : (
                 <>
                   <fieldset className="ota-fieldset">

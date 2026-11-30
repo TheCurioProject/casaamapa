@@ -16,9 +16,10 @@ async function storedSettings(): Promise<MailSettings> {
 }
 
 /**
- * The relay only needs RESEND_API_KEY (already used for sign-up codes). The
- * receiving domain and the webhook secret are saved from CALA's own team panel
- * (/cala/equipo/ → Sistema); env vars still override them if present.
+ * The relay only needs RESEND_API_KEY (already used for the site's e-mails).
+ * The receiving domain and the webhook secret are saved by the owner from the
+ * message assistant (Mensajes → Conectar mensajes); env vars still override
+ * them if present.
  */
 export async function mailSetup() {
   const saved = await storedSettings().catch(() => ({}) as MailSettings);
@@ -38,7 +39,7 @@ export async function mailReady() {
 }
 
 export type ReceivingDomain = { name: string; receiving: boolean; verified: boolean };
-/** What CALA's team sees about receiving mail. Never sent to a customer. */
+/** What the owner sees about receiving mail (never a secret). */
 export type Reception = {
   apiKey: boolean;
   ready: boolean;
@@ -94,19 +95,19 @@ function keyError(message: string) {
  */
 export async function configureMail(rawDomain: string, endpoint: string) {
   if (!process.env.RESEND_API_KEY?.trim())
-    throw new DomainError("RESEND_KEY", "Falta RESEND_API_KEY en el Worker de Cloudflare.", 422);
+    throw new DomainError("RESEND_KEY", "Falta RESEND_API_KEY en las variables de entorno de Vercel.", 422);
   if (!endpoint.startsWith("https://"))
-    throw new DomainError("INVALID_SITE", "Esto se conecta desde el sitio publicado: CALA_SITE_URL debe empezar por https://", 422);
+    throw new DomainError("INVALID_SITE", "Esto se conecta desde el sitio publicado (https://www.casaamapa.com), no desde tu computadora.", 422);
   const domain = rawDomain.trim().toLowerCase().replace(/^.*@/, "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new DomainError("INVALID_DOMAIN", "Escribe un dominio, por ejemplo inbox.calapms.com.", 422);
-  // Customers see this domain in their address: Resend's own one is not offered.
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new DomainError("INVALID_DOMAIN", "Escribe un dominio, por ejemplo mensajes.casaamapa.com.", 422);
+  // The OTAs see this domain in the forwarding address: Resend's own one is not offered.
   if (domain.endsWith(".resend.app"))
-    throw new DomainError("INVALID_DOMAIN", "Usa un dominio de CALA: los clientes verán esta dirección.", 422);
+    throw new DomainError("INVALID_DOMAIN", "Usa un dominio tuyo, por ejemplo mensajes.casaamapa.com.", 422);
   const found = (await accountDomains()).find((d) => d.name === domain);
   if (!found?.receiving)
     throw new DomainError("DOMAIN_NOT_RECEIVING", `«${domain}» no tiene la recepción activada en Resend → Domains.`, 422);
   if (!found.verified)
-    throw new DomainError("DOMAIN_NOT_RECEIVING", `Resend aún no verifica el registro MX de «${domain}». Revísalo en Cloudflare → DNS e inténtalo en unos minutos.`, 422);
+    throw new DomainError("DOMAIN_NOT_RECEIVING", `Resend aún no verifica el registro MX de «${domain}». Revísalo en el DNS de tu dominio e inténtalo en unos minutos.`, 422);
   const r = resend();
   const { data: hooks, error: listError } = await r.webhooks.list();
   if (listError) throw keyError(listError.message);
@@ -127,8 +128,7 @@ export async function configureMail(rawDomain: string, endpoint: string) {
 
 export const inboxAddress = (localPart: string, domain: string) => `${localPart}@${domain}`;
 
-/** For customers: what is missing is CALA's work, never theirs. */
-export const INBOX_NOT_READY = "Estamos terminando de preparar la recepción de mensajes. Inténtalo más tarde o escríbenos desde Soporte.";
+export const INBOX_NOT_READY = "La recepción de mensajes aún no está activada. El propietario la activa en Mensajes → Conectar mensajes.";
 
 /** Subject prefix of the self-test e-mail; the assistant looks for it in the received list. */
 export const SELF_TEST_SUBJECT = "Prueba de conexión de CALA";
@@ -141,7 +141,8 @@ export const SELF_TEST_SUBJECT = "Prueba de conexión de CALA";
 export async function sendSelfTest(to: string) {
   if (!(await mailReady())) throw new DomainError("MAIL_NOT_READY", INBOX_NOT_READY, 409);
   const nonce = Math.random().toString(36).slice(2, 8).toUpperCase();
-  const from = process.env.CALA_EMAIL_FROM || "CALA <onboarding@resend.dev>";
+  // resend.dev only delivers to the Resend account's owner: never to the relay.
+  const from = process.env.CALA_EMAIL_FROM || process.env.EMAIL_FROM || "Casa Amapa <no-reply@casaamapa.com>";
   const { error } = await resend().emails.send({
     from,
     to: [to],

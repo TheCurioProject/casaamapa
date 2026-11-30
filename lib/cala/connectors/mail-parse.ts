@@ -78,6 +78,19 @@ const displayName = (value: string) =>
 function detectProvider(text: string): CalendarProvider | null {
   return providerDomains.find(([re]) => re.test(text))?.[1] ?? null;
 }
+/**
+ * Links to the OTA's own site. A notice forwarded from a script or by hand may
+ * carry no OTA address at all (no "From: Airbnb <…>" line), only its links.
+ */
+const providerSites: [RegExp, CalendarProvider][] = [
+  [/https:\/\/([a-z0-9-]+\.)*airbnb\.(com|cat|[a-z]{2}|com?\.[a-z]{2})\//i, "airbnb"],
+  [/https:\/\/([a-z0-9-]+\.)*booking\.com\//i, "booking"],
+  [/https:\/\/([a-z0-9-]+\.)*(vrbo|homeaway)\.com\//i, "vrbo"],
+  [/https:\/\/([a-z0-9-]+\.)*(expedia|expediapartnercentral)\.com\//i, "expedia"],
+];
+function detectSite(text: string): CalendarProvider | null {
+  return providerSites.find(([re]) => re.test(text))?.[1] ?? null;
+}
 
 function guestFrom(fromName: string, subject: string): string | null {
   const via = /^(.+?)\s*(?:\(|-)?\s*(?:via|vía|through|a través de)\s+(airbnb|booking\.com|vrbo|expedia)\)?$/i.exec(fromName);
@@ -172,7 +185,7 @@ export function parseInbound(mail: IncomingMail): ParsedMail {
   }
 
   // Auto-forwarding keeps the OTA as sender; manual forwarding puts it in the body.
-  const provider = detectProvider(fromAddress) ?? detectProvider(text.slice(0, 4000));
+  const provider = detectProvider(fromAddress) ?? detectProvider(text.slice(0, 4000)) ?? detectSite(`${text.slice(0, 4000)}\n${(mail.html ?? "").slice(0, 20000)}`);
   if (!provider) return { ...base, kind: "other", summary: subject || cleanMessage(text).slice(0, 200) };
   const replies = [...(mail.replyTo ?? []), from, ...(text.match(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) ?? [])]
     .map(address)

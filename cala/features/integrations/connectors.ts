@@ -43,8 +43,8 @@ export interface ConnectorState {
   inbox: { localPart: string; address?: string; createdAt: string } | null;
   emails: InboundEmail[];
   outbound: { sent: number; failed: number; lastSentAt: string | null };
-  /** Whether CALA can receive e-mail at all (set up by CALA's team, never by the customer). */
-  mail: { ready: boolean };
+  /** Whether CALA can receive e-mail at all; owners and admins can set it up (canSetup). */
+  mail: { ready: boolean; canSetup?: boolean };
   /** Host mailbox CALA sends replies from (null: replies are copied and sent in the OTA). */
   sender: MailSender | null;
 }

@@ -38,6 +38,13 @@ export function tidyLines(text: string): string[] {
     .filter((l) => !bareLink.test(l));
 }
 
+/** Spanish/English Airbnb layout: «Responde a la solicitud de Erick» / «Reply to Erick». */
+const replyToLine =
+  /^(?:responde a|responder a|reply to|respond to)(?: (?:la )?(?:solicitud|consulta|mensaje) de| the (?:request|inquiry|message) from)?\s+(\p{L}[\p{L}\p{M}'’. -]{0,58})$/iu;
+/** Lines between the guest's name and words in that layout. */
+const badgeLine = /^(identidad verificada|identity verified|superanfitri[oó]n|superhost|nuevo en airbnb|new to airbnb)$/i;
+const placeLine = /^[\p{L}\p{M}'’. -]{2,40}, [\p{L}\p{M}'’. -]{2,40}$/u;
+
 const looksLikeName = (line: string) => line.length >= 2 && line.length <= 60 && /^\p{L}[\p{L}\p{M}'’. -]*$/u.test(line);
 
 /** "ERICK" → "Erick", "maría josé" → "María José"; mixed case is kept. */
@@ -60,6 +67,32 @@ export function otaGuestMessage(text: string): { guestName: string; message: str
     if (j >= 0 && looksLikeName(lines[j])) {
       name = lines[j];
       start = i + 1;
+    }
+  }
+  // «Responde a la solicitud de NAME», then NAME, a badge and the guest's city.
+  if (start < 0) {
+    const r = lines.findIndex((l) => replyToLine.test(l));
+    const wanted = r >= 0 ? replyToLine.exec(lines[r])![1].trim().toLocaleLowerCase() : "";
+    const at = r >= 0 ? lines.findIndex((l, i) => i > r && l.toLocaleLowerCase() === wanted) : -1;
+    if (at >= 0) {
+      name = lines[at];
+      let j = at + 1;
+      const skip = () => {
+        while (j < lines.length && !lines[j]) j++;
+      };
+      skip();
+      const badged = j < lines.length && badgeLine.test(lines[j]);
+      if (badged) {
+        j++;
+        skip();
+      }
+      // «Chacala, México» only counts as the city when more text follows it.
+      if (j < lines.length && placeLine.test(lines[j])) {
+        let k = j + 1;
+        while (k < lines.length && !lines[k]) k++;
+        if (badged || (k < lines.length && !actionLine.test(lines[k]))) j = k;
+      }
+      start = j;
     }
   }
   // Older layout: the name comes right after the safety line.

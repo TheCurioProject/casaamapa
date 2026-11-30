@@ -13,7 +13,8 @@ import {
   providerForUrl,
 } from "@/lib/cala/connectors/ical-feed";
 import { syncCalendarLink, untyped } from "@/lib/cala/connectors/calendar-sync";
-import { INBOX_NOT_READY, inboxAddress, mailSetup, sendSelfTest } from "@/lib/cala/connectors/mail";
+import { configureMail, INBOX_NOT_READY, inboxAddress, mailSetup, reception, sendSelfTest } from "@/lib/cala/connectors/mail";
+import { siteUrl } from "@/lib/cala/config";
 import { limits, throttle } from "@/lib/cala/throttle";
 import { deliverReplies, otaRecipient, proveSender, sealSecret, smtpPreset, storedSender } from "@/lib/cala/connectors/smtp";
 
@@ -32,6 +33,8 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("inbox.enable"), propertyId: id }),
   z.object({ action: z.literal("inbox.list"), propertyId: id }),
   z.object({ action: z.literal("inbox.selftest"), propertyId: id }),
+  z.object({ action: z.literal("mail.reception"), propertyId: id }),
+  z.object({ action: z.literal("mail.connect"), propertyId: id, domain: z.string().trim().min(3).max(253) }),
   z.object({
     action: z.literal("sender.connect"),
     propertyId: id,
@@ -74,6 +77,20 @@ const sqlErrors: Record<string, [string, number]> = {
   INVALID_MESSAGE: ["Escribe un mensaje.", 422],
 };
 
+/**
+ * Where Resend announces each received e-mail. No trailing slash: this site
+ * does not use trailingSlash, and Resend does not follow the 308 redirect.
+ */
+const inboundUrl = (request: Request) => `${siteUrl(request)}/api/cala/inbound-email`;
+/** Receiving mail is set once for the whole installation: owners and admins only. */
+const mailAdmin = (roleKey: string) =>
+  invariant(
+    roleKey === "owner" || roleKey === "admin",
+    "FORBIDDEN",
+    "Solo el propietario o un administrador puede activar la recepción de mensajes.",
+    403,
+  );
+
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
@@ -87,6 +104,7 @@ export async function POST(request: Request) {
       await throttle(limits.outside("calendar", organizationId, 240));
     if (cmd.action === "sender.connect") await throttle(limits.outside("smtp", organizationId, 20));
     if (cmd.action === "inbox.selftest") await throttle(limits.outside("selftest", organizationId, 10));
+    if (cmd.action === "mail.connect") await throttle(limits.outside("mail-connect", organizationId, 20));
     if (cmd.action === "thread.reply") await throttle(limits.outside("reply", organizationId, 200));
     const rpc = async (type: string, extra: Record<string, unknown> = {}) => {
       const { data, error } = await db.rpc("pms_connector", {
@@ -117,8 +135,8 @@ export async function POST(request: Request) {
         return NextResponse.json({
           ...state,
           inbox: inbox && setup.domain ? { ...inbox, address: inboxAddress(inbox.localPart, setup.domain) } : inbox,
-          // Customers only learn whether CALA can receive; how is the team's business.
-          mail: { ready: setup.apiKey && setup.receiving && setup.webhook },
+          // Owners and admins can set up receiving themselves (mail.reception).
+          mail: { ready: setup.apiKey && setup.receiving && setup.webhook, canSetup: access.member.role_key === "owner" || access.member.role_key === "admin" },
           sender: await sender(),
         });
       }
@@ -184,6 +202,18 @@ export async function POST(request: Request) {
         invariant(setup.apiKey && setup.receiving && setup.webhook, "MAIL_NOT_READY", INBOX_NOT_READY, 409);
         const r = await rpc("inbox.enable");
         return NextResponse.json({ localPart: r.localPart, address: inboxAddress(String(r.localPart), setup.domain) });
+      }
+      case "mail.reception": {
+        mailAdmin(access.member.role_key);
+        await rpc("state"); // channel.manage required
+        return NextResponse.json({ ...(await reception(inboundUrl(request))), endpoint: inboundUrl(request) });
+      }
+      case "mail.connect": {
+        mailAdmin(access.member.role_key);
+        assertWritable(access);
+        await rpc("state");
+        const result = await configureMail(cmd.domain, inboundUrl(request));
+        return NextResponse.json({ ok: true, ...result, reception: await reception(inboundUrl(request)) });
       }
       case "inbox.selftest": {
         assertWritable(access);

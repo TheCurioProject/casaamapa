@@ -30,16 +30,22 @@ describe("the assistant speaks to hosts", () => {
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : /\.tsx?$/.test(n) ? [join(dir, n)] : []));
 
-  test("no customer screen or text names the mail provider or the server's settings", () => {
-    const screens = files("cala/features").filter((f) => !f.includes("/platform/"));
+  test("no host screen or text names the mail provider or the server's settings", () => {
+    // reception-setup.tsx is the owner's one-time Resend setup (Casa Amapa has no CALA team panel).
+    const screens = files("cala/features").filter((f) => !f.includes("/platform/") && !f.endsWith("reception-setup.tsx"));
     const catalogs = readdirSync("cala/lib").filter((f) => f.startsWith("i18n-catalog")).map((f) => join("cala/lib", f));
     for (const f of [...screens, ...catalogs, "app/api/cala/connectors/route.ts", "app/api/cala/guest-mail/route.ts"])
       expect(readFileSync(f, "utf8"), f).not.toMatch(/RESEND_|CALA_INBOUND|resend\.(com|app)|Resend (→|conectado|sin conectar|no pudo)|Conecta Resend|Vercel →/);
   });
 
-  test("the customer's route cannot change where CALA receives mail", () => {
+  test("only owners and admins can see or change where CALA receives mail", () => {
     const route = readFileSync("app/api/cala/connectors/route.ts", "utf8");
-    expect(route).not.toMatch(/configureMail|mail\.configure|webhookUrl/);
+    for (const action of ["mail.reception", "mail.connect"])
+      expect(route).toMatch(new RegExp(`case "${action.replace(".", "\\.")}": \\{\\s*mailAdmin\\(access\\.member\\.role_key\\);`));
+    expect(route).toMatch(/roleKey === "owner" \|\| roleKey === "admin"/);
+    // Resend does not follow the 308 this site sends for a trailing slash.
+    expect(route).toMatch(/\/api\/cala\/inbound-email`/);
+    expect(route.match(/configureMail\(/g)?.length).toBe(1);
   });
 
   test("their e-mail decides the instructions", () => {
@@ -70,7 +76,7 @@ describe("the assistant speaks to hosts", () => {
   });
 });
 
-describe("CALA's team chooses the receiving domain", () => {
+describe("the owner chooses the receiving domain", () => {
   const endpoint = "https://calapms.com/api/cala/inbound-email/";
   const domain = (receiving: string, mx: string) => {
     r.domains.list.mockResolvedValue({ data: { data: [{ id: "d1", name: "inbox.calapms.com", status: "verified", capabilities: { sending: "enabled", receiving } }] } });
@@ -91,7 +97,7 @@ describe("CALA's team chooses the receiving domain", () => {
     await expect(configureMail("inbox.calapms.com", endpoint)).rejects.toThrow(/recepción activada/);
     domain("enabled", "pending");
     await expect(configureMail("inbox.calapms.com", endpoint)).rejects.toThrow(/registro MX/);
-    await expect(configureMail("x@abcd.resend.app", endpoint)).rejects.toThrow(/dominio de CALA/);
+    await expect(configureMail("x@abcd.resend.app", endpoint)).rejects.toThrow(/dominio tuyo/);
     await expect(configureMail("inbox.calapms.com", "http://localhost:3000/")).rejects.toThrow(/https/);
     expect(r.webhooks.remove).not.toHaveBeenCalled();
     expect(r.webhooks.create).not.toHaveBeenCalled();

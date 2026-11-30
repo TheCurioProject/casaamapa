@@ -201,14 +201,14 @@ function PropertyChannels() {
                 <strong>Mensajes de OTAs por correo</strong>
               </span>
               <span className={`cx-pill ${state.inbox && mailReady && (lastMessage || selfTest) ? "ok" : "warn"}`}>
-                {!mailReady ? "En preparación" : !state.inbox ? "Sin conectar" : lastMessage ? "Recibiendo" : selfTest ? "Lista" : "Esperando el primer correo"}
+                {!mailReady ? "Sin activar" : !state.inbox ? "Sin conectar" : lastMessage ? "Recibiendo" : selfTest ? "Lista" : "Esperando el primer correo"}
               </span>
             </div>
             <ul className="ota-verify">
               <li className={mailReady && state.inbox ? "is-ok" : "is-bad"}>
                 <span>{mailReady && state.inbox ? <Icon name="check" size={13} /> : <Icon name="warning" size={13} />}</span>
                 {!mailReady
-                  ? "Estamos terminando de preparar la recepción de mensajes de CALA"
+                  ? "Falta activar la recepción de mensajes: el asistente te guía (propietario o administrador)"
                   : state.inbox
                     ? "Tu dirección de CALA está lista"
                     : "Aún no conectas tu correo: el asistente te guía paso a paso"}

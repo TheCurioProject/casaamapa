@@ -191,3 +191,37 @@ test("a hand-forwarded Booking.com message is still recognised and matched", () 
   ];
   expect(matchReservation({ ...parsed, externalCode: null, guestName: "Luis García" }, reservations, providerForSource)).toBe("r1");
 });
+
+test("an Airbnb inquiry forwarded without its sender is read from its links (Spanish layout)", () => {
+  const link = "https://www.airbnb.mx/hosting/thread/2746162869?thread_type=home_booking&c=.pi80&euid=3d12";
+  const text = [
+    "[image: Airbnb]",
+    "<https://www.airbnb.mx/?src_section=BOOKING_EMAIL_HEADER>",
+    "Responde a la solicitud de Erick",
+    "",
+    "Erick",
+    `<${link}>`,
+    "",
+    "Identidad verificada",
+    "",
+    "Chacala, México",
+    "",
+    "Hola!, test 01.",
+    "¿Tienen estacionamiento?",
+    "Preaprobar o rechazarPreaprobar o rechazar",
+    `<${link}>`,
+    "Casa Amapa, Departamento Agua",
+  ].join("\n");
+  const parsed = parseInbound({ from: "admin.casaamapa@gmail.com", replyTo: null, subject: "Fwd: Consulta sobre Casa Amapa", text, html: null });
+  expect(parsed).toMatchObject({
+    kind: "message",
+    provider: "airbnb",
+    guestName: "Erick",
+    body: "Hola!, test 01.\n¿Tienen estacionamiento?",
+    threadUrl: "https://www.airbnb.mx/hosting/thread/2746162869",
+  });
+  // A short message that looks like «Place, Country» is still the guest's words.
+  expect(otaGuestMessage("Reply to Ana\n\nAna\n\nHola, gracias\nPre-approve")).toEqual({ guestName: "Ana", message: "Hola, gracias" });
+  // An e-mail that only mentions Airbnb in passing is not a guest message.
+  expect(parseInbound({ from: "amigo@gmail.com", replyTo: null, subject: "Mira", text: "https://www.airbnb.mx/rooms/1", html: null }).kind).toBe("other");
+});
