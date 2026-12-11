@@ -1,4 +1,5 @@
 "use client";
+import { blockSource } from "@/cala/domain/inventory/block-source";
 import { useState } from "react";
 import { Modal, Form, Badge } from "@/cala/components/ui/primitives";
 import { useWorkspace } from "@/cala/features/workspace/context";
@@ -166,12 +167,45 @@ export function CalendarBlockInfo({
         <p>El bloqueo ya no está disponible.</p>
       ) : (
         <>
+          <span className={`block-source ota-${blockSource(block).key}`}>
+            <i aria-hidden="true" />
+            {blockSource(block).name}
+          </span>
           <h3>{data.units.find((u) => u.id === block.unitId)?.name}</h3>
-          <p>{block.reason}</p>
-          <p>
-            {shortDate(block.arrival)} — {shortDate(block.departure)}. El último
-            día vuelve a estar disponible.
-          </p>
+          <dl className="details">
+            <div>
+              <dt>Fechas</dt>
+              <dd>
+                {shortDate(block.arrival)} — {shortDate(block.departure)} ·{" "}
+                {dayDistance(block.arrival, block.departure)}{" "}
+                {dayDistance(block.arrival, block.departure) === 1
+                  ? "noche"
+                  : "noches"}
+              </dd>
+            </div>
+            <div>
+              <dt>Motivo</dt>
+              <dd>{block.reason || "Sin motivo"}</dd>
+            </div>
+            <div>
+              <dt>Origen</dt>
+              <dd>
+                {blockSource(block).external
+                  ? `Calendario de ${blockSource(block).name}, sincronizado automáticamente`
+                  : blockSource(block).key === "retreat"
+                    ? "Retiro publicado en el sitio"
+                    : "Bloqueo creado en el panel"}
+              </dd>
+            </div>
+          </dl>
+          <p className="muted">El día de salida vuelve a estar disponible.</p>
+          {blockSource(block).external && block.active && (
+            <p className="notice">
+              Si liberas estas fechas, la próxima sincronización con{" "}
+              {blockSource(block).name} las volverá a cerrar mientras la OTA las
+              tenga ocupadas.
+            </p>
+          )}
           {!block.active && (
             <p className="notice">Este bloqueo ya se liberó.</p>
           )}

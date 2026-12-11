@@ -1366,3 +1366,36 @@ test("deleting a member's Auth account keeps their history and drops their perso
   ).rows[0];
   expect(left).toEqual({ members: 0, keys: 0, feeds: 1, invitedBy: null });
 });
+
+test("SQL reservation.save takes a manual total (finance.write only) and writes it to the folio", async () => {
+  await as(ids.user);
+  const manual = {
+    ...command,
+    arrival: "2027-03-10",
+    departure: "2027-03-12",
+    totalMinor: 777700,
+  };
+  const id = (
+    await db.query<{ response: { id: string } }>(
+      "select public.pms_command($1::jsonb,$2) response",
+      [JSON.stringify(manual), "manual-price-key"],
+    )
+  ).rows[0].response.id;
+  await db.exec("reset role");
+  const row = (
+    await db.query<{ total_minor: string; folio_total: string }>(
+      "select r.total_minor,(select sum(i.total_minor) from public.folio_items i join public.folios f on f.id=i.folio_id where f.reservation_id=r.id and i.type='room') folio_total from public.reservations r where r.id=$1",
+      [id],
+    )
+  ).rows[0];
+  expect(Number(row.total_minor)).toBe(777700);
+  expect(Number(row.folio_total)).toBe(777700);
+  await as(ids.house);
+  await expect(
+    db.query("select public.pms_command($1::jsonb,$2)", [
+      JSON.stringify({ ...manual, arrival: "2027-04-10", departure: "2027-04-12" }),
+      "manual-price-denied",
+    ]),
+  ).rejects.toThrow();
+  await db.exec("reset role");
+});

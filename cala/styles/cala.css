@@ -3863,6 +3863,25 @@ html[data-density="compact"] .cala-admin .list-row {
   gap: 10px;
   margin-top: 18px;
 }
+.cala-admin .invoice-mail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+.cala-admin .invoice-mail .field {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.cala-admin .invoice-mail .notice {
+  flex-basis: 100%;
+  margin: 0;
+}
+.cala-admin .manual-price small {
+  display: block;
+  margin-top: 4px;
+}
 
 @media (max-width: 680px) {
   .cala-admin .auth-locale-picker {

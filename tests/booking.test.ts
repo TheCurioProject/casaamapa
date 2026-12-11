@@ -87,3 +87,20 @@ test('invoice escapes guest input and displays a manual deposit balance', () => 
   assert.match(html, /Resto a Pagar/);
   assert.match(html, /2,000/);
 });
+
+test('invoice for a manual reservation shows the payment method and hides an empty deposit', () => {
+  const paid = getInvoiceHtml({
+    id: 'r', guestName: 'Ana', checkIn: parseDateOnly('2030-01-10'), checkOut: parseDateOnly('2030-01-12'),
+    guests: 2, isManual: true, totalPrice: 3000, depositPercentage: 100, paymentAmountCents: 300000,
+    amountPaidCents: 300000, paymentBrand: null, paymentLast4: null, paymentMethod: 'Transferencia', unit: { name: 'Tierra' },
+  });
+  assert.match(paid, /Transferencia/);
+  assert.doesNotMatch(paid, /TARJETA/);
+  const unpaid = getInvoiceHtml({
+    id: 'r', guestName: 'Ana', checkIn: parseDateOnly('2030-01-10'), checkOut: parseDateOnly('2030-01-12'),
+    guests: 2, isManual: true, totalPrice: 3000, depositPercentage: 0, paymentAmountCents: 0,
+    amountPaidCents: 0, paymentBrand: null, paymentLast4: null, paymentMethod: null, unit: { name: 'Tierra' },
+  });
+  assert.doesNotMatch(unpaid, /Anticipo Pagado/);
+  assert.match(unpaid, /Resto a Pagar/);
+});

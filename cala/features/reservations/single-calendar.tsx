@@ -1,4 +1,5 @@
 "use client";
+import { blockSource } from "@/cala/domain/inventory/block-source";
 import { useId, useRef, useState, type CSSProperties } from "react";
 import { useWorkspace } from "@/cala/features/workspace/context";
 import type { Reservation, Unit } from "@/cala/domain/model";
@@ -599,6 +600,7 @@ export function SingleCalendar({
                   const stay = o.reservations[0];
                   const own = stay && stay.unitId === unit.id;
                   const block = o.blocks[0];
+                  const source = block ? blockSource(block) : null;
                   const tail = reservations.find(
                     (r) => r.unitId === unit.id && r.departure === day,
                   );
@@ -632,8 +634,8 @@ export function SingleCalendar({
                       key={day}
                       type="button"
                       role="gridcell"
-                      className={`sc-day${past ? " is-past" : ""}${day === data.today ? " is-today" : ""}${stay ? " is-booked" : ""}${block && !stay ? " is-blocked" : ""}${r.closed && !stay && !block ? " is-closed" : ""}${inRange(day) ? " in-range" : ""}${start ? " is-start" : ""}${endDay ? " is-end" : ""}${shake === day ? " is-shake" : ""}`}
-                      aria-label={`${day}${stay ? `, reservada${own ? ` por ${guestName(data.guests, stay.guestId)}` : ""}` : block ? ", bloqueada" : `, libre, ${money(r.amount, currency)}`}`}
+                      className={`sc-day${past ? " is-past" : ""}${day === data.today ? " is-today" : ""}${stay ? " is-booked" : ""}${block && !stay ? ` is-blocked ota-${source!.key}` : ""}${r.closed && !stay && !block ? " is-closed" : ""}${inRange(day) ? " in-range" : ""}${start ? " is-start" : ""}${endDay ? " is-end" : ""}${shake === day ? " is-shake" : ""}`}
+                      aria-label={`${day}${stay ? `, reservada${own ? ` por ${guestName(data.guests, stay.guestId)}` : ""}` : block ? `, bloqueada (${source!.name})` : `, libre, ${money(r.amount, currency)}`}`}
                       aria-selected={start || endDay}
                       onMouseEnter={() => setHover(day)}
                       onClick={() => {
@@ -655,8 +657,15 @@ export function SingleCalendar({
                         </small>
                       )}
                       {block && !stay && (
-                        <small className="sc-price">
-                          <Icon name="lock" size={11} /> Bloq.
+                        <small className="sc-price" title={block.reason}>
+                          {source!.key === "manual" && (
+                            <Icon name="lock" size={11} />
+                          )}{" "}
+                          {source!.key === "manual"
+                            ? "Bloq."
+                            : source!.key === "booking"
+                              ? "Booking"
+                              : source!.name.split(" ")[0]}
                         </small>
                       )}
                       {tail && (

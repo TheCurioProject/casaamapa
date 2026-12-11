@@ -163,3 +163,20 @@ test("trash hides a stay, frees its dates, recovers it only while free and purge
   expect(store.read().reservationTrash?.map((t) => t.reservationId)).toEqual([third.id]);
   store.close();
 });
+test("a manual total replaces the rate price, in the reservation and its folio", () => {
+  const { store, app } = setup();
+  const first = app.execute(actor, { ...reservation, totalMinor: 123456 }, "key-manual");
+  const saved = store.read().reservations.find((r) => r.id === first.id)!;
+  expect(saved.totalMinor).toBe(123456);
+  expect(
+    store.read().folioItems.find((i) => i.reservationId === first.id && i.kind === "room")?.amountMinor,
+  ).toBe(123456);
+  // Editing again with null goes back to the rate plan's price.
+  app.execute(
+    actor,
+    { ...reservation, id: first.id, version: saved.version, totalMinor: null },
+    "key-rates",
+  );
+  expect(store.read().reservations.find((r) => r.id === first.id)!.totalMinor).not.toBe(123456);
+  store.close();
+});

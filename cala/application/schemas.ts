@@ -292,6 +292,8 @@ export const commandSchema = z.discriminatedUnion("type", [
     notes: text,
     status: z.enum(["draft", "pending", "confirmed"]),
     version: version.optional(),
+    /** Total agreed with the guest (tax included); null = the rate plan's price. */
+    totalMinor: money.nullable().optional(),
   }),
   z.object({
     type: z.literal("reservation.move"),

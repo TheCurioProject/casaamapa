@@ -15,8 +15,10 @@ import {
 import type { Guest, Reservation } from "@/cala/domain/model";
 import { money, shortDate, dateTime } from "@/cala/lib/format";
 import { addDays } from "@/cala/domain/shared/dates";
+import { moneyInput, parseMoney } from "@/cala/domain/shared/money";
+import { priceStay } from "@/cala/domain/reservations/pricing";
 import { useI18n } from "@/cala/lib/i18n";
-import { ReservationInvoice } from "./invoice";
+import { ReservationInvoice, sendInvoiceEmail } from "./invoice";
 export function guestName(
   guests: { id: string; firstName: string; lastName: string }[],
   id: string,
@@ -51,7 +53,7 @@ function ReservationWizard({
   onClose: () => void;
   defaults?: { unitId: string; arrival: string; departure?: string };
 }) {
-  const { data, command } = useWorkspace();
+  const { data, command, can } = useWorkspace();
   const { t } = useI18n();
   const types = data.inventoryTypes.filter(
     (item) => item.propertyId === data.currentPropertyId,
@@ -87,6 +89,11 @@ function ReservationWizard({
   const [notes, setNotes] = useState("");
   const [prepareInvoice, setPrepareInvoice] = useState(true);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
+  const [mailInvoice, setMailInvoice] = useState(true);
+  const [mailTo, setMailTo] = useState<string | null>(null);
+  const [mailNotice, setMailNotice] = useState("");
+  // Empty = the rate plan's price; otherwise the total agreed with the guest.
+  const [manualPrice, setManualPrice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const selectedType = types.find((item) => item.id === typeId);
@@ -95,10 +102,44 @@ function ReservationWizard({
     1,
     Math.round((Date.parse(departure) - Date.parse(arrival)) / 86_400_000),
   );
-  const estimatedTotal = (selectedType?.baseRateMinor ?? 0) * nights;
+  const estimatedTotal = (() => {
+    try {
+      return priceStay(
+        data,
+        data.currentPropertyId,
+        typeId,
+        ratePlanId,
+        arrival,
+        departure,
+      ).totalMinor;
+    } catch {
+      return (selectedType?.baseRateMinor ?? 0) * nights;
+    }
+  })();
+  const canPrice = can("finance.write");
+  let manualMinor: number | null = null,
+    manualError = "";
+  if (canPrice && manualPrice.trim())
+    try {
+      manualMinor = parseMoney(manualPrice);
+    } catch (e) {
+      manualError = e instanceof Error ? e.message : t("Importe inválido");
+    }
+  const finalTotal = manualMinor ?? estimatedTotal;
+  const guestEmail =
+    guestMode === "new"
+      ? email.trim()
+      : (data.guests.find((g) => g.id === guestId)?.email ?? "");
+  const recipient = (mailTo ?? guestEmail).trim();
 
   if (invoiceId)
-    return <ReservationInvoice reservationId={invoiceId} onClose={onClose} />;
+    return (
+      <ReservationInvoice
+        reservationId={invoiceId}
+        onClose={onClose}
+        notice={mailNotice}
+      />
+    );
 
   if (!types.length || !plans.length) {
     return (
@@ -143,6 +184,9 @@ function ReservationWizard({
   ];
 
   async function submitReservation() {
+    if (manualError) return setError(manualError);
+    if (mailInvoice && recipient && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient))
+      return setError(t("Escribe un correo válido para enviar el invoice."));
     setBusy(true);
     setError("");
     try {
@@ -174,8 +218,24 @@ function ReservationWizard({
         adults,
         children,
         notes,
+        ...(manualMinor !== null ? { totalMinor: manualMinor } : {}),
       });
-      if (prepareInvoice) setInvoiceId(reservation.id);
+      let notice = "";
+      if (mailInvoice && recipient)
+        notice = await sendInvoiceEmail(
+          data.currentPropertyId,
+          reservation.id,
+          recipient,
+        ).then(
+          (r) => t("Invoice enviado a {to}.", { to: r.to }),
+          (e) =>
+            t("La reserva se creó, pero el invoice no se envió: {reason}", {
+              reason: e instanceof Error ? e.message : "",
+            }),
+        );
+      setMailNotice(notice);
+      // The invoice view also tells whether the e-mail left.
+      if (prepareInvoice || notice) setInvoiceId(reservation.id);
       else onClose();
     } catch (reason) {
       setError(
@@ -408,8 +468,28 @@ function ReservationWizard({
                 label={t("Huésped")}
                 value={String(adults + children)}
               />
-              <ReviewItem label={t("Total")} value={money(estimatedTotal)} />
+              <ReviewItem label={t("Total")} value={money(finalTotal)} />
             </div>
+            {canPrice && (
+              <label className="field field-full manual-price">
+                <span>{t("Precio total para el invoice")}</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={manualPrice}
+                  placeholder={moneyInput(estimatedTotal)}
+                  onChange={(event) => setManualPrice(event.target.value)}
+                  aria-invalid={Boolean(manualError)}
+                />
+                <small className="muted">
+                  {manualError ||
+                    t(
+                      "Tarifa calculada: {amount}. Escribe otro importe si acordaste un precio distinto con el huésped.",
+                      { amount: money(estimatedTotal) },
+                    )}
+                </small>
+              </label>
+            )}
             <label className="invoice-option">
               <input
                 type="checkbox"
@@ -428,6 +508,40 @@ function ReservationWizard({
                 </small>
               </span>
             </label>
+            <label className="invoice-option">
+              <input
+                type="checkbox"
+                checked={mailInvoice}
+                onChange={(event) => setMailInvoice(event.target.checked)}
+              />
+              <span className="invoice-option-icon">
+                <Icon name="email" />
+              </span>
+              <span>
+                <strong>{t("Enviar invoice por correo")}</strong>
+                <small>
+                  {t(
+                    "Se envía al crear la reserva. Puedes reenviarlo después desde la reserva.",
+                  )}
+                </small>
+              </span>
+            </label>
+            {mailInvoice && (
+              <label className="field field-full">
+                <span>{t("Correo del huésped")}</span>
+                <input
+                  type="email"
+                  value={mailTo ?? guestEmail}
+                  placeholder="huesped@correo.com"
+                  onChange={(event) => setMailTo(event.target.value)}
+                />
+                {!recipient && (
+                  <small className="muted">
+                    {t("Sin correo no se enviará el invoice.")}
+                  </small>
+                )}
+              </label>
+            )}
           </div>
         )}
 
@@ -584,6 +698,7 @@ function ReservationEditor({
   const plans = data.ratePlans.filter(
     (p) => p.propertyId === data.currentPropertyId,
   );
+  const canPrice = can("finance.write");
   const fields: Field[] = [
     {
       name: "guestId",
@@ -660,6 +775,26 @@ function ReservationEditor({
       value: reservation?.notes ?? "",
       required: false,
     },
+    ...(canPrice
+      ? ([
+          {
+            name: "totalMinor",
+            label: t("Total para el invoice"),
+            type: "money",
+            value: reservation.totalMinor,
+            help: t(
+              "Importe que se cobra y aparece en el invoice. Se conserva aunque cambies las fechas.",
+            ),
+          },
+          {
+            name: "useRates",
+            label: t("Recalcular el total con las tarifas"),
+            type: "checkbox",
+            value: false,
+            required: false,
+          },
+        ] satisfies Field[])
+      : []),
   ];
   return (
     <Modal title={t("Editar estancia")} onClose={onClose}>
@@ -692,10 +827,13 @@ function ReservationEditor({
             fields={fields}
             submit={t("Guardar cambios")}
             onCancel={onClose}
-            onSubmit={async (values) => {
+            onSubmit={async ({ useRates, totalMinor, ...values }) => {
               await command({
                 type: "reservation.save",
                 ...values,
+                ...(canPrice
+                  ? { totalMinor: useRates ? null : Number(totalMinor) }
+                  : {}),
                 status: reservation?.status ?? values.status,
                 inventoryTypeId: typeId,
                 unitId: values.unitId || null,
@@ -830,7 +968,7 @@ export function ReservationInspector({
         )}
         <button className="button secondary" onClick={() => setInvoice(true)}>
           <Icon name="receipt" />
-          {t("Generar invoice")}
+          {t("Invoice · enviar por correo")}
         </button>
         {options
           .filter((o) =>

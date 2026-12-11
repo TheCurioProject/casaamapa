@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { calaFetch } from "@/cala/lib/tabs";
 import { CalaLogo } from "@/cala/components/brand/cala-logo";
 import { Icon, Modal } from "@/cala/components/ui/primitives";
 import { useWorkspace } from "@/cala/features/workspace/context";
@@ -19,19 +21,76 @@ function percentOf(part: number, total: number) {
   return `${Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1)}%`;
 }
 
+/** E-mails the invoice (the Casa Amapa receipt) to `to`. Throws a readable message. */
+export async function sendInvoiceEmail(
+  propertyId: string,
+  reservationId: string,
+  to: string,
+): Promise<{ to: string }> {
+  let response: Response;
+  try {
+    response = await calaFetch("/api/cala/invoice-mail/", () => ({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ propertyId, reservationId, to }),
+    }));
+  } catch {
+    throw new Error("Sin conexión a internet. Revisa tu red e inténtalo de nuevo.");
+  }
+  const answer = await response.json().catch(() => ({}));
+  if (!response.ok)
+    throw new Error(
+      typeof answer.message === "string"
+        ? answer.message
+        : "No se pudo enviar el invoice. Inténtalo de nuevo.",
+    );
+  return { to: String(answer.to ?? to) };
+}
+
 export function ReservationInvoice({
   reservationId,
   onClose,
+  notice,
 }: {
   reservationId: string;
   onClose: () => void;
+  /** Result of an e-mail already sent (e.g. right after creating the reservation). */
+  notice?: string;
 }) {
-  const { data } = useWorkspace();
+  const { data, can } = useWorkspace();
   const { t } = useI18n();
   const reservation = data.reservations.find(
     (item) => item.id === reservationId,
   );
+  const guestEmail =
+    data.guests.find((item) => item.id === reservation?.guestId)?.email ?? "";
+  const [to, setTo] = useState(guestEmail);
+  const [sending, setSending] = useState(false);
+  const [mail, setMail] = useState<{ text: string; ok: boolean } | null>(
+    notice ? { text: notice, ok: !/no se envió/i.test(notice) } : null,
+  );
   if (!reservation) return null;
+  async function send() {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim()))
+      return setMail({ text: t("Escribe un correo válido."), ok: false });
+    setSending(true);
+    setMail(null);
+    try {
+      const r = await sendInvoiceEmail(
+        reservation!.propertyId,
+        reservation!.id,
+        to.trim(),
+      );
+      setMail({ text: t("Invoice enviado a {to}.", { to: r.to }), ok: true });
+    } catch (e) {
+      setMail({
+        text: e instanceof Error ? e.message : t("No se pudo enviar."),
+        ok: false,
+      });
+    } finally {
+      setSending(false);
+    }
+  }
   const property = data.properties.find(
     (item) => item.id === reservation.propertyId,
   );
@@ -255,6 +314,42 @@ export function ReservationInvoice({
           <small>{t("No es un comprobante fiscal.")}</small>
         </footer>
       </article>
+      {can("reservation.write") && (
+        <div className="invoice-mail">
+          <label className="field">
+            <span>{t("Enviar invoice por correo")}</span>
+            <input
+              type="email"
+              value={to}
+              placeholder="huesped@correo.com"
+              onChange={(event) => setTo(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void send();
+              }}
+            />
+          </label>
+          <button
+            className="button secondary"
+            disabled={sending || !to.trim()}
+            onClick={() => void send()}
+          >
+            <Icon name="email" />
+            {sending
+              ? t("Enviando…")
+              : mail?.ok
+                ? t("Reenviar")
+                : t("Enviar")}
+          </button>
+          {mail && (
+            <p
+              className={`notice ${mail.ok ? "success" : "error"}`}
+              role={mail.ok ? "status" : "alert"}
+            >
+              {mail.text}
+            </p>
+          )}
+        </div>
+      )}
       <div className="invoice-actions">
         <button className="button secondary" onClick={onClose}>
           {t("Cerrar")}

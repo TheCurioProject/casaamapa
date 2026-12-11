@@ -273,6 +273,9 @@ export function reservationCommand(c: Context, cmd: Command) {
       cmd.arrival,
       cmd.departure,
     );
+    const manual = cmd.totalMinor ?? null;
+    if (manual !== null)
+      permit(c, cmd.organizationId, "finance.write", cmd.propertyId);
     const id = old?.id ?? c.id();
     const r: Reservation = {
       id,
@@ -293,7 +296,7 @@ export function reservationCommand(c: Context, cmd: Command) {
       confirmationCode:
         old?.confirmationCode ?? "EST-" + id.slice(0, 8).toUpperCase(),
       currency: s.properties.find((p) => p.id === cmd.propertyId)!.currency,
-      totalMinor: quote.totalMinor,
+      totalMinor: manual ?? quote.totalMinor,
       createdAt: old?.createdAt ?? c.now,
     };
     assertInventory(s, r);

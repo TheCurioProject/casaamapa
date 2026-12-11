@@ -687,6 +687,83 @@
   background: var(--warning-bg);
   border-color: var(--warning);
 }
+/* Blocks, colored by who closed the dates (domain/inventory/block-source.ts). */
+.cala-admin .ota-airbnb { --ota: #e8484f; }
+.cala-admin .ota-booking { --ota: #1f5fbf; }
+.cala-admin .ota-expedia { --ota: #d99a00; }
+.cala-admin .ota-vrbo { --ota: #0f8a8a; }
+.cala-admin .ota-ical { --ota: #7a6ad8; }
+.cala-admin .ota-retreat { --ota: #b0569b; }
+.cala-admin .ota-manual { --ota: var(--muted); }
+.cala-admin .mc-block {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-block: 7px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ota) 16%, var(--surface));
+  color: color-mix(in srgb, var(--ota) 78%, var(--text));
+  box-shadow: inset 3px 0 0 var(--ota);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  touch-action: pan-x pan-y;
+  transition:
+    transform 0.2s var(--motion-spring),
+    box-shadow 0.2s var(--motion-ease);
+}
+.cala-admin .mc-block.ota-manual {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--muted) 10%, var(--surface)) 0 6px,
+    color-mix(in srgb, var(--muted) 18%, var(--surface)) 6px 8px
+  );
+}
+.cala-admin .mc-block.clip-start {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+}
+.cala-admin .mc-block.clip-end {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.cala-admin .mc-block strong,
+.cala-admin .mc-block small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cala-admin .mc-block strong {
+  font-size: calc(12px * var(--cala-fs-dense, 1));
+}
+.cala-admin .mc-block small {
+  font-size: calc(10px * var(--cala-fs-dense, 1));
+  opacity: 0.85;
+}
+@media (hover: hover) {
+  .cala-admin .mc-block:hover {
+    transform: translateY(-1px);
+    box-shadow: inset 3px 0 0 var(--ota), var(--shadow-soft);
+  }
+}
+.cala-admin .mc-dot[class*="ota-"] {
+  background: color-mix(in srgb, var(--ota) 22%, var(--surface));
+  border-color: var(--ota);
+}
+.cala-admin .sc-day.is-blocked[class*="ota-"]:not(.ota-manual) {
+  background: color-mix(in srgb, var(--ota) 12%, transparent);
+}
+.cala-admin .sc-day.is-blocked[class*="ota-"] .sc-price {
+  color: color-mix(in srgb, var(--ota) 80%, var(--text));
+  font-weight: 650;
+}
 .cala-admin .mc-dot.blocked {
   border-color: var(--muted);
   background: repeating-linear-gradient(
@@ -3121,4 +3198,25 @@
 }
 .cala-admin .mc-cell.is-month-start {
   border-left: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.cala-admin .calendar-month-days button.blocked[class*="ota-"]:not(.ota-manual) {
+  background: color-mix(in srgb, var(--ota) 14%, var(--surface));
+  color: color-mix(in srgb, var(--ota) 80%, var(--text));
+}
+.cala-admin .block-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ota) 16%, var(--surface));
+  color: color-mix(in srgb, var(--ota) 80%, var(--text));
+  font-weight: 650;
+}
+.cala-admin .block-source i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ota);
 }

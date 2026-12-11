@@ -13,6 +13,10 @@ import type { InventoryBlock as Block, Reservation, Unit } from "@/cala/domain/m
 import { addDays, overlaps } from "@/cala/domain/shared/dates";
 import { unitsConflict } from "@/cala/domain/inventory/availability";
 import {
+  BLOCK_SOURCES,
+  blockSource,
+} from "@/cala/domain/inventory/block-source";
+import {
   previewMove,
   shiftedArrival,
 } from "@/cala/domain/reservations/movement";
@@ -622,6 +626,15 @@ export function MultiCalendar({
       gesture.current = g;
       return;
     }
+    const blockEl = target.closest<HTMLElement>("[data-mc-block]");
+    if (blockEl?.dataset.mcBlock) {
+      gesture.current = {
+        ...base,
+        target: "block",
+        blockId: blockEl.dataset.mcBlock,
+      };
+      return;
+    }
     if (!target.closest("[data-mc-cell]")) return;
     const c = cell(at.unitId, at.day);
     if (c.block) {
@@ -929,7 +942,8 @@ export function MultiCalendar({
                             });
                         }}
                       >
-                        {c.block || c.related ? (
+                        {c.block?.unitId === u.id ? null : c.block ||
+                          c.related ? (
                           <Icon name="lock" size={12} />
                         ) : c.reserved ? null : (
                           <span className="mc-plus">+</span>
@@ -964,6 +978,38 @@ export function MultiCalendar({
                         <Icon name="check" size={14} />
                       </div>
                     )}
+                  {windowBlocks
+                    .filter((b) => b.unitId === u.id)
+                    .map((b) => {
+                      const s = span(b.arrival, b.departure);
+                      const src = blockSource(b);
+                      const n = dayDistance(b.arrival, b.departure);
+                      const info = [
+                        src.detail,
+                        `${n} ${n === 1 ? "noche" : "noches"}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ");
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          data-mc-block={b.id}
+                          className={`mc-block ota-${src.key}${s.clip}`}
+                          style={s.style}
+                          title={`${src.name} · ${shortDate(b.arrival)} — ${shortDate(b.departure)} · ${info}`}
+                          aria-label={`${src.name}, ${u.name}, ${shortDate(b.arrival)} a ${shortDate(b.departure)}, ${info}`}
+                          onClick={(e) => {
+                            if (e.detail === 0) onBlock(b.id);
+                          }}
+                        >
+                          <span className="mc-stay-text">
+                            <strong>{src.name}</strong>
+                            {!compact && <small>{info}</small>}
+                          </span>
+                        </button>
+                      );
+                    })}
                   {reservations
                     .filter(
                       (r) =>
@@ -1047,10 +1093,14 @@ export function MultiCalendar({
             <i className="mc-dot pending" />
             Pendiente
           </span>
-          <span>
-            <i className="mc-dot blocked" />
-            Bloqueada
-          </span>
+          {BLOCK_SOURCES.filter((o) =>
+            windowBlocks.some((b) => blockSource(b).key === o.key),
+          ).map((o) => (
+            <span key={o.key}>
+              <i className={`mc-dot ota-${o.key}`} />
+              {o.name}
+            </span>
+          ))}
           {!guide && writable && (
             <button
               type="button"

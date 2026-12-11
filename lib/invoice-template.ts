@@ -11,6 +11,8 @@ type InvoiceBooking = {
   amountPaidCents: number;
   paymentBrand: string | null;
   paymentLast4: string | null;
+  /** Manual reservations: how it was paid ("Efectivo", "Transferencia"…), shown instead of the card. */
+  paymentMethod?: string | null;
   unit: { name: string };
 };
 
@@ -35,10 +37,10 @@ export function getInvoiceHtml(booking: InvoiceBooking) {
           <span class="detail-label">Total de la Reserva</span>
           <span class="detail-value">$${total.toLocaleString('es-MX')} MXN</span>
         </div>
-        <div class="detail-row">
+        ${amountPaid > 0 ? `<div class="detail-row">
           <span class="detail-label">Anticipo Pagado (${depositPercentage}%)</span>
           <span class="detail-value">$${amountPaid.toLocaleString('es-MX')} MXN</span>
-        </div>
+        </div>` : ''}
         <div class="detail-row">
           <span class="detail-label">Resto a Pagar</span>
           <span class="detail-value" style="color: #d0496c; font-weight: bold;">$${amountDue.toLocaleString('es-MX')} MXN</span>
@@ -48,9 +50,11 @@ export function getInvoiceHtml(booking: InvoiceBooking) {
         </div>
     `;
   } else {
-    const brand = booking.paymentBrand ? booking.paymentBrand.toUpperCase() : 'TARJETA';
-    const last4 = booking.paymentLast4 ? `**** ${booking.paymentLast4}` : '';
-    const brandIcon = booking.paymentBrand === 'visa' ? '💳' : booking.paymentBrand === 'mastercard' ? '💳' : '💳'; // Fallback to generic icon if no specific image is available
+    const brand = booking.paymentMethod
+      ? escapeHtml(booking.paymentMethod)
+      : booking.paymentBrand ? booking.paymentBrand.toUpperCase() : 'TARJETA';
+    const last4 = !booking.paymentMethod && booking.paymentLast4 ? `**** ${booking.paymentLast4}` : '';
+    const brandIcon = booking.paymentMethod ? '' : '💳';
 
     paymentDetails = `
         <div class="detail-row">

@@ -1,4 +1,5 @@
 "use client";
+import { blockSource } from "@/cala/domain/inventory/block-source";
 import { useId, useState } from "react";
 import { uiLocale } from "@/cala/lib/format";
 import { Modal, Empty } from "@/cala/components/ui/primitives";
@@ -132,13 +133,15 @@ export function CalendarOverview({
                       cells[target].focus();
                     }}
                     onClick={() => setSelected(day)}
-                    className={`${day.slice(0, 7) !== month.slice(0, 7) ? "outside" : ""} ${occupied ? "occupied" : ""} ${blocked ? "blocked" : ""} ${day === data.today ? "today" : ""}`}
+                    className={`${day.slice(0, 7) !== month.slice(0, 7) ? "outside" : ""} ${occupied ? "occupied" : ""} ${blocked ? `blocked ota-${blockSource(held.blocks[0]).key}` : ""} ${day === data.today ? "today" : ""}`}
                     aria-label={`${day}, ${matching.length} estancias coincidentes${occupied ? ", ocupado" : ""}${blocked ? ", bloqueado" : ""}`}
                   >
                     <strong>{Number(day.slice(8))}</strong>
                     <small>
                       {blocked
-                        ? "Bloq."
+                        ? blockSource(held.blocks[0]).key === "manual"
+                          ? "Bloq."
+                          : blockSource(held.blocks[0]).name.split(" ")[0]
                         : matching.length
                           ? `${matching.length} est.`
                           : occupied
@@ -187,7 +190,9 @@ export function CalendarOverview({
                   onBlock(b.id);
                 }}
               >
-                Bloqueo · {b.reason}
+                {blockSource(b).name}
+                {blockSource(b).detail ? ` · ${blockSource(b).detail}` : ""} ·{" "}
+                {shortDate(b.arrival)} — {shortDate(b.departure)}
               </button>
             ))}
           </div>
