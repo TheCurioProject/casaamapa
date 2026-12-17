@@ -116,39 +116,14 @@ const downloadHeaders = {
   Accept: "text/calendar, text/plain;q=0.9, */*;q=0.1",
 };
 
+/**
+ * The address is checked before every hop. Vercel reads calendars with fetch:
+ * a socket pinned to the checked address failed there (2026-12-17).
+ */
 async function download(target: ReturnType<typeof calendarUrl>, signal: AbortSignal) {
-  if (globalThis.navigator?.userAgent === "Cloudflare-Workers")
-    return fetch(target.url, { redirect: "manual", signal, headers: downloadHeaders, cache: "no-store" });
-
-  const address = target.literal ? null : await resolvePublicHost(target.host, signal);
-  if (!target.literal && !address) fail("INVALID_CALENDAR_URL", "El enlace no es un calendario público válido.");
-  const [{ request }, { Readable }] = await Promise.all([import("node:https"), import("node:stream")]);
-  // Keep the URL hostname for HTTPS verification and Host while connecting to
-  // the already checked IP. Each redirect goes through the same checks.
-  return new Promise<Response>((resolve, reject) => {
-    const req = request(target.url, {
-      agent: false,
-      signal,
-      headers: { ...downloadHeaders, "Accept-Encoding": "identity" },
-      ...(address ? {
-        family: address.family,
-        lookup: (_host, _options, callback) => callback(null, address.address, address.family),
-      } : {}),
-    }, (res) => {
-      const headers = new Headers();
-      for (const [name, value] of Object.entries(res.headers))
-        if (typeof value === "string") headers.set(name, value);
-      const status = res.statusCode ?? 502;
-      if (status === 204 || status === 205 || status === 304) {
-        res.destroy();
-        resolve(new Response(null, { status, headers }));
-        return;
-      }
-      resolve(new Response(Readable.toWeb(res) as ReadableStream<Uint8Array>, { status, headers }));
-    });
-    req.on("error", reject);
-    req.end();
-  });
+  if (globalThis.navigator?.userAgent !== "Cloudflare-Workers" && !target.literal && !(await resolvePublicHost(target.host, signal)))
+    fail("INVALID_CALENDAR_URL", "El enlace no es un calendario público válido.");
+  return fetch(target.url, { redirect: "manual", signal, headers: downloadHeaders, cache: "no-store" });
 }
 
 export function normalizeCalendarUrl(raw: string) {
@@ -210,6 +185,9 @@ async function readCalendar(raw: string, signal: AbortSignal, again: boolean): P
   } catch (error) {
     if (error instanceof DomainError) throw error;
     if (signal.aborted) fail("CALENDAR_TIMEOUT", "El calendario tardó más de 15 segundos en responder. Inténtalo de nuevo.");
+    // Never the URL: it is the calendar's key.
+    const cause = (error as { cause?: { code?: string } }).cause;
+    console.error("[calendar] download failed", target.host, (error as Error).name, (error as Error).message, cause?.code ?? "");
     if (again) return null;
     fail("CALENDAR_UNREACHABLE", "No pudimos leer el calendario desde su servidor.");
   }
