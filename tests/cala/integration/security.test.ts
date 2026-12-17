@@ -86,6 +86,8 @@ test("the functions each role can call are exactly these", async () => {
     "public.platform_read",
     "public.platform_write",
     "public.pms_billing_overview",
+    "public.pms_calendar_closed_dates",
+    "public.pms_calendar_sync_check",
     "public.pms_command",
     "public.pms_connector",
     "public.pms_context",

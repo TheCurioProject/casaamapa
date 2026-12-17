@@ -470,6 +470,79 @@ export function MultiCalendar({
     return () => el.removeEventListener("touchmove", block);
   }, []);
 
+  // With the pointer over the day cells the wheel pans the days: a vertical
+  // wheel (mouse or trackpad) becomes sideways scrolling. Over the unit names
+  // and the header the page scrolls as usual. Sideways trackpad swipes and
+  // Shift+wheel keep their native behaviour; Ctrl/⌘+wheel (zoom) is left
+  // alone. Mouse notches glide; small trackpad deltas apply directly.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    let target: number | null = null;
+    let raf: number | null = null;
+    // Where the glide last left the scroll: when months are added before
+    // the view or dropped, the position jumps and the target follows it.
+    let last = 0;
+    const follow = () => {
+      if (target === null) return;
+      const drift = el.scrollLeft - last;
+      if (Math.abs(drift) > 2) target += drift;
+    };
+    const glide = () => {
+      raf = null;
+      if (target === null) return;
+      follow();
+      const max = el.scrollWidth - el.clientWidth;
+      target = Math.max(0, Math.min(max, target));
+      // Whole-pixel steps: Safari rounds scrollLeft and would stall below 1px.
+      const gap = target - el.scrollLeft;
+      if (Math.abs(gap) < 1.5) {
+        el.scrollLeft = target;
+        target = null;
+        return;
+      }
+      el.scrollLeft += Math.sign(gap) * Math.max(1, Math.abs(gap) * 0.3);
+      last = el.scrollLeft;
+      raf = requestAnimationFrame(glide);
+    };
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      if (!(e.target as Element).closest?.(".mc-track")) return;
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      e.preventDefault();
+      const unit =
+        e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? el.clientWidth : 1;
+      const delta = e.deltaY * unit;
+      if (Math.abs(delta) < 40 && target === null) {
+        el.scrollLeft += delta;
+        return;
+      }
+      if (target === null) {
+        target = el.scrollLeft;
+        last = el.scrollLeft;
+      } else follow();
+      target += delta;
+      last = el.scrollLeft;
+      if (raf === null) raf = requestAnimationFrame(glide);
+    };
+    // A drag on the scrollbar or a native swipe cancels the glide.
+    const stopGlide = () => {
+      target = null;
+      if (raf !== null) cancelAnimationFrame(raf);
+      raf = null;
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("pointerdown", stopGlide);
+    el.addEventListener("touchstart", stopGlide, { passive: true });
+    return () => {
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("pointerdown", stopGlide);
+      el.removeEventListener("touchstart", stopGlide);
+      stopGlide();
+    };
+  }, []);
+
   // Land on today (or the 1st) whenever the month changes. Waits until the
   // grid is actually wider than the viewport (styles/fonts may load late).
   // The window only grows once landed, so the first scroll position never

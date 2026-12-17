@@ -1,17 +1,27 @@
 /** English catalog for CALA (part 6): OTA availability marks, website coupons
  *  and the ATV Tours editor. */
 export const catalog5: Record<string, string> = {
-  // OTA calendars: availability marks that are not bookings
-  "Además trae {n} periodo marcado como «No disponible». No son reservas (son cierres manuales o reglas de {label}) y CALA no los importa, para no cerrar fechas que sí puedes vender.":
-    "It also has {n} period marked “Not available”. These are not bookings (they are manual closures or {label} rules) and CALA does not import them, so dates you can still sell stay open.",
-  "Además trae {n} periodos marcados como «No disponible». No son reservas (son cierres manuales o reglas de {label}) y CALA no los importa, para no cerrar fechas que sí puedes vender.":
-    "It also has {n} periods marked “Not available”. These are not bookings (they are manual closures or {label} rules) and CALA does not import them, so dates you can still sell stay open.",
-  "{n} periodo «No disponible» ignorado: no son reservas y no cierran tu calendario":
-    "{n} “Not available” period ignored: these are not bookings and do not close your calendar",
-  "{n} periodos «No disponible» ignorados: no son reservas y no cierran tu calendario":
-    "{n} “Not available” periods ignored: these are not bookings and do not close your calendar",
-  "{label}: calendario leído, {n} fechas bloqueadas y {i} periodos «No disponible» ignorados (no son reservas).":
-    "{label}: calendar read, {n} dates blocked and {i} “Not available” periods ignored (not bookings).",
+  // OTA calendars: "not available" marks without a booking
+  "No trae reservas con detalle, pero sí fechas cerradas:": "It names no bookings, but it does have closed dates:",
+  "Periodos «No disponible»: {n}. Esta casa tiene habitaciones, así que CALA no los importa: {label} los repite cuando se ocupa una habitación y cerrarían toda la casa.":
+    "“Not available” periods: {n}. This house has rooms, so CALA does not import them: {label} repeats them whenever a room is taken and they would close the whole house.",
+  "Periodos «No disponible»: {n}. {label} no dice si son reservas o cierres tuyos; CALA los bloquea para evitar sobreventas. Puedes desactivarlo en Canales.":
+    "“Not available” periods: {n}. {label} does not say whether they are bookings or dates you closed; CALA blocks them to prevent overbooking. You can turn this off in Channels.",
+  "Incluye periodos «No disponible»: {n}": "Includes “Not available” periods: {n}",
+  "Periodos «No disponible» sin importar: {n} (reglas del canal o casa con habitaciones)":
+    "“Not available” periods not imported: {n} (channel rules or a house with rooms)",
+  "{label}: calendario leído, {n} fechas bloqueadas. Periodos «No disponible» sin importar: {i}.":
+    "{label}: calendar read, {n} dates blocked. “Not available” periods not imported: {i}.",
+  "El canal envió un calendario vacío. CALA conserva tus fechas y lo confirma en 30 minutos antes de liberarlas.":
+    "The channel sent an empty calendar. CALA keeps your dates and confirms it for 30 minutes before opening them.",
+  "Casa con habitaciones: las fechas «No disponible» de {label} no se importan.":
+    "House with rooms: {label}'s “Not available” dates are not imported.",
+  "CALA bloqueará las fechas «No disponible» de {label} en la próxima lectura, en unos minutos.":
+    "CALA will block {label}'s “Not available” dates on the next read, in a few minutes.",
+  "Se liberaron las fechas «No disponible» de {label}. Las reservas siguen bloqueadas.":
+    "{label}'s “Not available” dates were opened. Bookings stay blocked.",
+  "Bloquear también las fechas «No disponible» de {label}": "Also block {label}'s “Not available” dates",
+  "Airbnb · fechas no disponibles": "Airbnb · dates not available",
   // ATV Tours and Coupons (website sections)
   "ATV Tours": "ATV Tours",
   "Los tours que se muestran en la página pública de tours y en el modal de reservas.": "The tours shown on the public tours page and in the booking modal.",

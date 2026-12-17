@@ -6,7 +6,6 @@ import { assertWritable, requireCalaAccess } from "@/lib/cala/access";
 import { DomainError, invariant } from "@/cala/domain/shared/errors";
 import { publicCalendar } from "@/cala/infrastructure/public-calendar";
 import {
-  closingEvents,
   fetchCalendar,
   normalizeCalendarUrl,
   parseOtaCalendar,
@@ -28,6 +27,7 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("calendar.inspect"), propertyId: id, url: z.string().min(1).max(2000) }),
   z.object({ action: z.literal("calendar.connect"), propertyId: id, unitId: id, provider, url: z.string().min(1).max(2000) }),
   z.object({ action: z.literal("calendar.sync"), propertyId: id, linkId: id }),
+  z.object({ action: z.literal("calendar.closed"), propertyId: id, linkId: id, enabled: z.boolean() }),
   z.object({ action: z.literal("calendar.unlink"), propertyId: id, linkId: id }),
   z.object({ action: z.literal("calendar.export"), propertyId: id, unitId: id, provider, rotate: z.boolean().optional() }),
   z.object({ action: z.literal("inbox.enable"), propertyId: id }),
@@ -106,16 +106,29 @@ export async function POST(request: Request) {
     if (cmd.action === "inbox.selftest") await throttle(limits.outside("selftest", organizationId, 10));
     if (cmd.action === "mail.connect") await throttle(limits.outside("mail-connect", organizationId, 20));
     if (cmd.action === "thread.reply") await throttle(limits.outside("reply", organizationId, 200));
-    const rpc = async (type: string, extra: Record<string, unknown> = {}) => {
-      const { data, error } = await db.rpc("pms_connector", {
-        command: { type, organizationId, propertyId: cmd.propertyId, ...extra },
-      });
+    const operatorRpc = async (name: string, args: Record<string, unknown>) => {
+      const { data, error } = await db.rpc(name, args);
       if (error) {
         const [message, status] = sqlErrors[error.message] ??
           (error.code === "42501" ? sqlErrors.FORBIDDEN : ["No se pudo completar. Inténtalo de nuevo.", 409]);
         throw new DomainError(error.message in sqlErrors ? error.message : "CONNECTOR_REJECTED", message, status);
       }
       return data as Record<string, unknown>;
+    };
+    const rpc = (type: string, extra: Record<string, unknown> = {}) =>
+      operatorRpc("pms_connector", {
+        command: { type, organizationId, propertyId: cmd.propertyId, ...extra },
+      });
+    const externalCalendar = (raw: string) => {
+      const url = normalizeCalendarUrl(raw);
+      const target = URL.canParse(url) ? new URL(url) : null;
+      invariant(
+        target?.origin !== origin && !/^\/api\/(?:cala\/)?ical(?:\/|$)/i.test(target?.pathname ?? ""),
+        "OWN_CALENDAR",
+        "Ese es el enlace de CALA. Aquí va el enlace que te da la OTA (el de exportar su calendario).",
+        422,
+      );
+      return url;
     };
     const sender = async () => {
       const [s, otaAddress] = await Promise.all([
@@ -142,45 +155,51 @@ export async function POST(request: Request) {
       }
       case "calendar.inspect": {
         await rpc("state"); // permission gate before the server fetches anything
-        const url = normalizeCalendarUrl(cmd.url);
-        invariant(
-          !url.startsWith(origin) && !url.includes("/api/cala/ical"),
-          "OWN_CALENDAR",
-          "Ese es el enlace de CALA. Aquí va el enlace que te da la OTA (el de exportar su calendario).",
-          422,
-        );
+        const url = externalCalendar(cmd.url);
         const events = parseOtaCalendar(await fetchCalendar(url));
         const today = new Date().toISOString().slice(0, 10);
         const current = events.filter((e) => !e.cancelled && e.departure >= today);
-        const upcoming = closingEvents(current).sort((a, b) => a.arrival.localeCompare(b.arrival));
+        const sorted = current.sort((a, b) => a.arrival.localeCompare(b.arrival));
+        const bookings = sorted.filter((e) => e.kind === "reservation").length;
         return NextResponse.json({
           ok: true,
           detected: providerForUrl(url),
           total: events.length,
-          upcoming: upcoming.length,
-          // Casa Amapa imports every closed period, so nothing is left out.
-          ignored: current.length - upcoming.length,
-          sample: upcoming.slice(0, 8).map(({ arrival, departure, summary }) => ({ arrival, departure, summary })),
+          upcoming: bookings,
+          // "Airbnb (Not available)" marks: they close dates, but are not bookings.
+          marks: sorted.length - bookings,
+          sample: sorted.slice(0, 8).map(({ arrival, departure, summary, kind }) => ({ arrival, departure, summary, mark: kind === "unavailable" })),
         });
       }
       case "calendar.connect": {
-        const url = normalizeCalendarUrl(cmd.url);
         await rpc("state");
-        parseOtaCalendar(await fetchCalendar(url)); // proven readable before saving
+        const url = externalCalendar(cmd.url);
+        const feed = parseOtaCalendar(await fetchCalendar(url)); // proven readable before saving
         const link = await rpc("calendar.link", { unitId: cmd.unitId, provider: cmd.provider, url });
-        const result = await syncCalendarLink(String(link.id));
+        const result = await syncCalendarLink(String(link.id), { url, feed });
         return NextResponse.json({ id: link.id, ...result });
       }
       case "calendar.sync": {
         assertWritable(access);
-        const state = await rpc("state");
-        invariant(
-          (state.links as { id: string }[]).some((l) => l.id === cmd.linkId),
-          "NOT_FOUND",
-          "La conexión de calendario ya no existe.",
-          404,
-        );
+        const { data, error } = await db.rpc("pms_calendar_sync_check", { org: organizationId, prop: cmd.propertyId, link: cmd.linkId });
+        if (error?.code === "42501" || error?.message === "FORBIDDEN")
+          throw new DomainError("FORBIDDEN", sqlErrors.FORBIDDEN[0], 403);
+        if (error) throw new DomainError("CALENDAR_UNAVAILABLE", "No pudimos comprobar la conexión. Inténtalo de nuevo.", 503);
+        invariant(data === true, "NOT_FOUND", "La conexión de calendario ya no existe.", 404);
         const result = await syncCalendarLink(cmd.linkId);
+        if (result.retryAfter) {
+          return NextResponse.json(
+            { code: "CALENDAR_SYNC_COOLDOWN", message: result.error },
+            { status: 429, headers: { "Retry-After": String(result.retryAfter) } },
+          );
+        }
+        return NextResponse.json(result);
+      }
+      case "calendar.closed": {
+        assertWritable(access);
+        const result = await operatorRpc("pms_calendar_closed_dates", {
+          org: organizationId, prop: cmd.propertyId, link: cmd.linkId, enabled: cmd.enabled,
+        });
         return NextResponse.json(result);
       }
       case "calendar.unlink": {

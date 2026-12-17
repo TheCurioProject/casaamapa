@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { bookedEvents, calendarIdentity, closingEvents, parseOtaCalendar, providerForUrl } from "@/lib/cala/connectors/ical-feed";
+import { bookedEvents, calendarIdentity, parseOtaCalendar, providerForUrl } from "@/lib/cala/connectors/ical-feed";
 import { matchReservation, parseInbound } from "@/lib/cala/connectors/mail-parse";
 import { isOtaNotice, otaGuestMessage } from "@/lib/cala/connectors/ota-text";
 import { providerForSource } from "@/cala/domain/messaging/ota";
@@ -30,7 +30,7 @@ const airbnbFeed = [
 
 test("OTA calendar reader accepts all-day and timed events and skips CALA echoes", () => {
   expect(parseOtaCalendar(airbnbFeed)).toEqual([
-    { uid: "1418fb94e984-9b2a@airbnb.com", arrival: "2027-01-02", departure: "2027-01-05", cancelled: false, summary: "Reserved", kind: "reservation", confirmed: true },
+    { uid: "1418fb94e984-9b2a@airbnb.com", arrival: "2027-01-02", departure: "2027-01-05", cancelled: false, summary: "Reserved", kind: "reservation", externalCode: "HMABC12345", confirmed: true },
     { uid: "timed@booking", arrival: "2027-01-10", departure: "2027-01-11", cancelled: false, summary: "CLOSED - Not available", kind: "reservation", confirmed: false },
   ]);
   expect(() => parseOtaCalendar("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20270101\nRRULE:FREQ=WEEKLY\nEND:VEVENT\nEND:VCALENDAR")).toThrow();
@@ -71,8 +71,6 @@ test("Airbnb availability marks are never treated as bookings", () => {
   // Other OTAs use "not available" for real bookings: they must keep blocking.
   const booking = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20270101\nDTEND;VALUE=DATE:20270103\nUID:x@booking.com\nSUMMARY:CLOSED - Not available\nEND:VEVENT\nEND:VCALENDAR";
   expect(bookedEvents(parseOtaCalendar(booking))).toHaveLength(1);
-  // Casa Amapa closes Airbnb's "Not available" periods too, as its old admin did.
-  expect(closingEvents(events).map((e) => e.arrival)).toEqual(["2026-12-27", "2027-01-09", "2027-04-10"]);
 });
 
 test("the same OTA calendar is recognised across country domains", () => {

@@ -129,6 +129,28 @@ function PropertyChannels() {
                     )}
                   </ul>
                   {link.lastSyncAt && <small className="muted">Última lectura: {dateTime(link.lastSyncAt)} · {link.host}</small>}
+                  {/* Only Airbnb tells bookings and closed dates apart. */}
+                  {link.provider === "airbnb" && (link.hasRooms ? (
+                    <small className="muted">{t("Casa con habitaciones: las fechas «No disponible» de {label} no se importan.", { label })}</small>
+                  ) : (
+                    <label className="checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={link.closedDates}
+                        disabled={Boolean(busy)}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          void act(link.id + ":closed", async () => {
+                            await connector("calendar.closed", { propertyId, linkId: link.id, enabled });
+                            return enabled
+                              ? t("CALA bloqueará las fechas «No disponible» de {label} en la próxima lectura, en unos minutos.", { label })
+                              : t("Se liberaron las fechas «No disponible» de {label}. Las reservas siguen bloqueadas.", { label });
+                          });
+                        }}
+                      />
+                      <span>{t("Bloquear también las fechas «No disponible» de {label}", { label })}</span>
+                    </label>
+                  ))}
                   <div className="row wrap">
                     <button
                       type="button"
@@ -136,10 +158,11 @@ function PropertyChannels() {
                       disabled={Boolean(busy)}
                       onClick={() =>
                         void act(link.id, async () => {
-                          const r = await connector<{ ok: boolean; error?: string; active?: number; ignored?: number }>("calendar.sync", { propertyId, linkId: link.id });
+                          const r = await connector<{ ok: boolean; error?: string; active?: number; ignored?: number; held?: boolean }>("calendar.sync", { propertyId, linkId: link.id });
                           if (!r.ok) throw new Error(r.error ?? "No pudimos leer el calendario.");
+                          if (r.held) return t("El canal envió un calendario vacío. CALA conserva tus fechas y lo confirma en 30 minutos antes de liberarlas.");
                           return r.ignored
-                            ? `${label}: calendario leído, ${r.active ?? 0} fechas bloqueadas y ${r.ignored} periodos «No disponible» ignorados (no son reservas).`
+                            ? `${label}: calendario leído, ${r.active ?? 0} fechas bloqueadas. Periodos «No disponible» sin importar: ${r.ignored}.`
                             : `${label}: calendario leído, ${r.active ?? 0} fechas bloqueadas.`;
                         })
                       }

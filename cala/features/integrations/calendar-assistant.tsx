@@ -18,8 +18,8 @@ type Inspect = {
   detected: ConnectorProvider | null;
   total: number;
   upcoming: number;
-  ignored?: number;
-  sample: { arrival: string; departure: string; summary: string }[];
+  marks?: number;
+  sample: { arrival: string; departure: string; summary: string; mark?: boolean }[];
 };
 type SyncResult = {
   ok: boolean;
@@ -28,7 +28,9 @@ type SyncResult = {
   created?: number;
   updated?: number;
   released?: number;
+  closed?: number;
   ignored?: number;
+  held?: boolean;
   conflicts?: { code: string; arrival: string; departure: string; source: string }[];
 };
 const steps = ["Qué conectar", "Calendario de la OTA", "Importar", "Calendario de CALA", "Listo"] as const;
@@ -84,6 +86,7 @@ export function CalendarAssistant({
   const { state, refresh } = useConnectorState(propertyId, step === 3 ? 5000 : 0);
   const checkSeq = useRef(0);
   const guide = otaGuides[provider];
+  const hasRooms = data.units.some((u) => u.active && u.parentUnitId === unitId);
   const unit = units.find((u) => u.id === unitId);
   const link = state?.links.find((l) => l.unitId === unitId && l.provider === provider);
   const feed = state?.feeds.find((f) => f.unitId === unitId && f.provider === provider);
@@ -147,7 +150,7 @@ export function CalendarAssistant({
           r.propertyId === propertyId &&
           r.unitId === unitId &&
           !["cancelled", "no_show", "draft"].includes(r.status) &&
-          inspect.sample.some((s) => r.arrival < s.departure && r.departure > s.arrival),
+          inspect.sample.some((s) => !s.mark && r.arrival < s.departure && r.departure > s.arrival),
       )
     : [];
 
@@ -320,7 +323,9 @@ export function CalendarAssistant({
                     <strong>Calendario válido.</strong>{" "}
                     {inspect.upcoming
                       ? `Tiene ${inspect.upcoming} ${inspect.upcoming === 1 ? "fecha ocupada próxima" : "fechas ocupadas próximas"}:`
-                      : "No tiene fechas ocupadas próximas (es normal si aún no hay reservas)."}
+                      : inspect.marks
+                        ? "No trae reservas con detalle, pero sí fechas cerradas:"
+                        : "No tiene fechas ocupadas próximas (es normal si aún no hay reservas)."}
                   </p>
                   {inspect.sample.length > 0 && (
                     <ul className="cx-dates">
@@ -332,9 +337,11 @@ export function CalendarAssistant({
                       ))}
                     </ul>
                   )}
-                  {(inspect.ignored ?? 0) > 0 && (
+                  {(inspect.marks ?? 0) > 0 && (
                     <p className="muted">
-                      {`Además trae ${inspect.ignored} ${inspect.ignored === 1 ? "periodo marcado" : "periodos marcados"} como «No disponible». No son reservas (son cierres manuales o reglas de ${guide.label}) y CALA no los importa, para no cerrar fechas que sí puedes vender.`}
+                      {hasRooms
+                        ? `Periodos «No disponible»: ${inspect.marks}. Esta casa tiene habitaciones, así que CALA no los importa: ${guide.label} los repite cuando se ocupa una habitación y cerrarían toda la casa.`
+                        : `Periodos «No disponible»: ${inspect.marks}. ${guide.label} no dice si son reservas o cierres tuyos; CALA los bloquea para evitar sobreventas. Puedes desactivarlo en Canales.`}
                     </p>
                   )}
                   {overlaps.length > 0 && (
@@ -373,10 +380,22 @@ export function CalendarAssistant({
                       ? `${sync.active} ${sync.active === 1 ? "fecha bloqueada" : "fechas bloqueadas"} en CALA (${sync.created ?? 0} nuevas)`
                       : "Sin fechas ocupadas que bloquear por ahora"}
                   </li>
+                  {(sync.closed ?? 0) > 0 && (
+                    <li className="is-ok">
+                      <span><Icon name="check" size={13} /></span>
+                      {`Incluye periodos «No disponible»: ${sync.closed}`}
+                    </li>
+                  )}
                   {(sync.ignored ?? 0) > 0 && (
                     <li className="is-ok">
                       <span><Icon name="check" size={13} /></span>
-                      {`${sync.ignored} ${sync.ignored === 1 ? "periodo «No disponible» ignorado" : "periodos «No disponible» ignorados"}: no son reservas y no cierran tu calendario`}
+                      {`Periodos «No disponible» sin importar: ${sync.ignored} (reglas del canal o casa con habitaciones)`}
+                    </li>
+                  )}
+                  {sync.held && (
+                    <li className="is-bad">
+                      <span><Icon name="warning" size={13} /></span>
+                      El canal envió un calendario vacío. CALA conserva tus fechas y lo confirma en 30 minutos antes de liberarlas.
                     </li>
                   )}
                   <li className={sync.conflicts?.length ? "is-bad" : "is-ok"}>

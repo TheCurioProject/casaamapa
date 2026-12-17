@@ -18,6 +18,10 @@ export interface CalendarLinkState {
   blockCount: number;
   conflictCount: number;
   createdAt: string;
+  /** Whether the channel's "not available" marks close dates in CALA. */
+  closedDates: boolean;
+  /** A house with rooms: those marks mirror its rooms and are never imported. */
+  hasRooms: boolean;
 }
 export interface FeedState {
   unitId: string;
