@@ -1,7 +1,7 @@
 "use client";
 import { SetupScore } from "@/cala/components/ui/setup-score";
 import { netPaid } from "@/cala/domain/reservations/payments";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { usePanelRouter as useRouter } from "@/cala/lib/navigate";
 import { conceptLabels } from "@/cala/features/onboarding/screen";
 import { addDays, nights } from "@/cala/domain/shared/dates";
@@ -31,6 +31,7 @@ import { useI18n } from "@/cala/lib/i18n";
 import { CustomizeWorkspace } from "@/cala/features/workspace/customize";
 import { RecentActivity } from "@/cala/features/workspace/activity";
 import { workspacePreferences } from "@/cala/domain/workspace/preferences";
+import { TodayDetailsPanel, type TodayKind } from "./today-details";
 export function Dashboard() {
   const { data, can } = useWorkspace();
   const { t } = useI18n();
@@ -46,6 +47,10 @@ export function Dashboard() {
   const [selected, setSelected] = useState<string | null>(null);
   const [blockId, setBlockId] = useState<string | null>(null);
   const [create, setCreate] = useState(false);
+  const [today, setToday] = useState<TodayKind | null>(null);
+  const closeToday = useCallback(() => setToday(null), []);
+  const toggleToday = (kind: TodayKind) =>
+    setToday((v) => (v === kind ? null : kind));
   const p = data.properties.find((p) => p.id === data.currentPropertyId);
   const units = data.units.filter((u) => u.propertyId === p?.id);
   // What the calendar shows: own reservations and the connected channels' stays.
@@ -122,6 +127,9 @@ export function Dashboard() {
                 label={t("Llegadas de hoy")}
                 value={daily.arrivalsToday.length}
                 icon="arrival"
+                open={today === "arrivals"}
+                onToggle={() => toggleToday("arrivals")}
+                controls="today-details-arrivals"
                 note={t("{count} en los próximos 7 días", {
                   count: daily.arriving.length,
                 })}
@@ -130,6 +138,9 @@ export function Dashboard() {
                 label={t("Salidas de hoy")}
                 value={daily.departuresToday.length}
                 icon="departure"
+                open={today === "departures"}
+                onToggle={() => toggleToday("departures")}
+                controls="today-details-departures"
                 note={t("{count} en los próximos 7 días", {
                   count: daily.leaving.length,
                 })}
@@ -138,6 +149,9 @@ export function Dashboard() {
                 label={t("En casa")}
                 value={daily.inHouse.length}
                 icon="bed"
+                open={today === "inhouse"}
+                onToggle={() => toggleToday("inhouse")}
+                controls="today-details-inhouse"
                 note={t("{count} unidades en tu propiedad", {
                   count: units.length,
                 })}
@@ -161,6 +175,14 @@ export function Dashboard() {
                 }
               />
             </div>
+          )}
+          {panels.metrics && (
+            <TodayDetailsPanel
+              open={today}
+              onClose={closeToday}
+              onSelect={setSelected}
+              onImported={setBlockId}
+            />
           )}
           <div className="dashboard-grid" data-daily={panels.daily}>
             {panels.daily && (
@@ -345,21 +367,47 @@ function Stat({
   value,
   icon,
   note,
+  open,
+  onToggle,
+  controls,
 }: {
   label: string;
   value: string | number;
   icon: Parameters<typeof Icon>[0]["name"];
   note: string;
+  /** When given, the card is a button that unfolds its details below. */
+  open?: boolean;
+  onToggle?: () => void;
+  controls?: string;
 }) {
-  return (
-    <div className="stat">
+  const body = (
+    <>
       <div className="row between">
         <span>{label}</span>
         <Icon name={icon} />
       </div>
       <strong style={fitChars(value)}>{value}</strong>
-      <small>{note}</small>
-    </div>
+      <small>
+        {note}
+        {onToggle && (
+          <span className="property-card-chevron stat-chevron" aria-hidden="true">
+            <Icon name="chevron-right" size={14} />
+          </span>
+        )}
+      </small>
+    </>
+  );
+  if (!onToggle) return <div className="stat">{body}</div>;
+  return (
+    <button
+      type="button"
+      className={"stat stat-toggle" + (open ? " open" : "")}
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+    >
+      {body}
+    </button>
   );
 }
 function conceptIcon(concept: string) {

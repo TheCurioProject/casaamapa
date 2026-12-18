@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { uiLocale } from "@/cala/lib/format";
 import Link from "@/cala/components/ui/panel-link";
 import { useWorkspace } from "@/cala/features/workspace/context";
@@ -21,6 +21,10 @@ import { CustomizeWorkspace } from "@/cala/features/workspace/customize";
 import { RecentActivity } from "@/cala/features/workspace/activity";
 import { SetupScore } from "@/cala/components/ui/setup-score";
 import { workspacePreferences } from "@/cala/domain/workspace/preferences";
+import {
+  TodayDetailsPanel,
+  type TodayKind,
+} from "@/cala/features/dashboard/today-details";
 export function MobileHome() {
   const { data, can } = useWorkspace();
   const { t } = useI18n();
@@ -39,6 +43,16 @@ export function MobileHome() {
     [create, setCreate] = useState(false);
   const property = data.properties.find((p) => p.id === data.currentPropertyId);
   const [blockId, setBlockId] = useState<string | null>(null);
+  const [today, setToday] = useState<TodayKind | null>(null);
+  const closeToday = useCallback(() => setToday(null), []);
+  // A summary number unfolds today's details and also picks the list below.
+  const pick = (
+    kind: TodayKind,
+    listTab: "arrival" | "departure" | "inhouse",
+  ) => {
+    setTab(listTab);
+    setToday((v) => (v === kind ? null : kind));
+  };
   // What the calendar shows: own reservations and the connected channels' stays.
   const daily = dailyStays(data, data.currentPropertyId, data.today);
   const tasks = data.tasks.filter(
@@ -111,19 +125,39 @@ export function MobileHome() {
             <>
               {panels.metrics && (
                 <div className="m-today-summary" aria-label="Resumen de hoy">
-                  <button onClick={() => setTab("arrival")}>
+                  <button
+                    className={today === "arrivals" ? "open" : ""}
+                    aria-expanded={today === "arrivals"}
+                    onClick={() => pick("arrivals", "arrival")}
+                  >
                     <strong>{daily.arrivalsToday.length}</strong>
                     <span>Llegan hoy</span>
                   </button>
-                  <button onClick={() => setTab("departure")}>
+                  <button
+                    className={today === "departures" ? "open" : ""}
+                    aria-expanded={today === "departures"}
+                    onClick={() => pick("departures", "departure")}
+                  >
                     <strong>{daily.departuresToday.length}</strong>
                     <span>Salen hoy</span>
                   </button>
-                  <button onClick={() => setTab("inhouse")}>
+                  <button
+                    className={today === "inhouse" ? "open" : ""}
+                    aria-expanded={today === "inhouse"}
+                    onClick={() => pick("inhouse", "inhouse")}
+                  >
                     <strong>{daily.inHouse.length}</strong>
                     <span>En casa</span>
                   </button>
                 </div>
+              )}
+              {panels.metrics && (
+                <TodayDetailsPanel
+                  open={today}
+                  onClose={closeToday}
+                  onSelect={setSelected}
+                  onImported={setBlockId}
+                />
               )}
               {can("reservation.write") && (
                 <button
