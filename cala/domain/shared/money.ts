@@ -1,7 +1,8 @@
 import { invariant } from "./errors";
-/** Decimal string -> integer minor units; never multiply a floating-point input. */
+import { formatMoney } from "./input-format";
+/** Written amount ("1234.50", "$1,234.50") -> integer minor units; never multiply a floating-point input. */
 export function parseMoney(value: string): number {
-  const match = /^(\d{1,10})(?:[.,](\d{1,2}))?$/.exec(value.trim());
+  const match = /^(\d{1,10})(?:[.,](\d{1,2}))?$/.exec(formatMoney(value));
   invariant(
     match,
     "INVALID_MONEY",

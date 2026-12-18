@@ -503,6 +503,55 @@
 }
 
 /* Stays */
+.ota-calendar-label {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cala-admin .mc-ota-label {
+  z-index: 1;
+  align-self: center;
+  margin-inline: 3px;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: calc(11px * var(--cala-fs-dense, 1));
+  font-weight: 600;
+  pointer-events: none;
+}
+.cala-admin .ota-guest {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  margin-bottom: 12px;
+}
+.cala-admin .ota-guest > p,
+.cala-admin .ota-guest > .field,
+.cala-admin .ota-guest > .form-actions {
+  margin: 0;
+  justify-self: stretch;
+}
+/* Imported OTA stays wear their channel's colour, as in the calendar assistant. */
+.ota-calendar-label.ota-channel {
+  border-radius: 5px;
+  background: hsl(var(--ota-hue, 260) 62% 44%);
+  color: #fff;
+  font-weight: 600;
+}
+.ota-calendar-label.ota-channel:not(.mc-ota-label) {
+  padding: 1px 4px;
+}
+/* In lists the channel sits where reservations show their status. */
+.cala-admin td > .ota-calendar-label,
+.cala-admin .reservation-card .ota-calendar-label {
+  width: fit-content;
+  padding: 3px 8px;
+  font-size: 12px;
+}
 .cala-admin .mc-stay {
   position: relative;
   z-index: 2;

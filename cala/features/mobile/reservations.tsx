@@ -9,6 +9,17 @@ import {
   ReservationInspector,
   ReservationTrash,
 } from "@/cala/features/reservations/components";
+import { CalendarBlockInfo } from "@/cala/features/reservations/calendar-actions";
+import {
+  importedStayText,
+  otaCalendarLabel,
+} from "@/cala/features/reservations/calendar-shared";
+import {
+  importedChannel,
+  importedStays,
+  reservationStay,
+} from "@/cala/domain/calendar/stays";
+import { nights } from "@/cala/domain/shared/dates";
 import { shortDate, statusLabels } from "@/cala/lib/format";
 export function MobileReservations() {
   const { data, can } = useWorkspace();
@@ -21,6 +32,7 @@ export function MobileReservations() {
   const [selected, setSelected] = useState<string | null>(
     params.get("reservation"),
   );
+  const [blockId, setBlockId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [view, setView] = useState("upcoming"),
     [source, setSource] = useState(""),
@@ -47,12 +59,29 @@ export function MobileReservations() {
       return `${guestName(data.guests, r.guestId)} ${r.confirmationCode} ${data.units.find((u) => u.id === r.unitId)?.name ?? ""}`
         .toLocaleLowerCase()
         .includes(query.toLocaleLowerCase());
-    })
-    .sort((a, b) =>
+    });
+  const unitName = (id: string | null) =>
+    data.units.find((u) => u.id === id)?.name ?? "Sin asignar";
+  const allImported = importedStays(data, data.currentPropertyId);
+  const imported = allImported.filter(
+    (s) =>
+      (!source || importedChannel(s.block!) === source) &&
+      (view === "all" ||
+        (view === "today" && s.arrival === data.today) ||
+        (view === "upcoming" && s.departure >= data.today) ||
+        (view === "checked_in" &&
+          s.arrival <= data.today &&
+          s.departure > data.today)) &&
+      importedStayText(s, unitName(s.unitId)).includes(
+        query.toLocaleLowerCase(),
+      ),
+  );
+  const stays = [...reservations.map(reservationStay), ...imported].sort(
+    (a, b) =>
       view === "all"
         ? b.arrival.localeCompare(a.arrival)
         : a.arrival.localeCompare(b.arrival),
-    );
+  );
   return (
     <section>
       <div className="m-screen-heading">
@@ -121,11 +150,11 @@ export function MobileReservations() {
         ))}
       </div>
       <p className="m-result-count">
-        {reservations.length} estancias {source && `· ${source}`}
+        {stays.length} estancias {source && `· ${source}`}
       </p>
       <div className="m-stay-list">
-        {reservations.map((r) => (
-          <article key={r.id} className="m-stay-card">
+        {stays.map(({ id, block, reservation: r, ...stay }) => r ? (
+          <article key={id} className="m-stay-card">
             <button className="m-stay-open" onClick={() => setSelected(r.id)}>
               <span className={`m-state-mark ${r.status}`} />
               <span>
@@ -148,13 +177,39 @@ export function MobileReservations() {
               </span>
             </div>
           </article>
+        ) : (
+          <article key={id} className="m-stay-card">
+            <button className="m-stay-open" onClick={() => setBlockId(id)}>
+              <span className="m-state-mark confirmed" />
+              <span>
+                <strong data-no-translate>{otaCalendarLabel(block)}</strong>
+                <small>
+                  {unitName(stay.unitId)} ·{" "}
+                  {nights(stay.arrival, stay.departure).length === 1
+                    ? "1 noche"
+                    : `${nights(stay.arrival, stay.departure).length} noches`}
+                </small>
+                <small>
+                  {shortDate(stay.arrival)} — {shortDate(stay.departure)}
+                </small>
+              </span>
+              <Icon name="chevron-right" size={17} />
+            </button>
+            <div className="m-stay-footer">
+              <span data-no-translate>{importedChannel(block!)}</span>
+              <span>Calendario conectado</span>
+            </div>
+          </article>
         ))}
       </div>
-      {!reservations.length && (
+      {!stays.length && (
         <Empty
           title="Sin estancias en esta vista"
           description="Prueba otro filtro o busca por el nombre del huésped."
         />
+      )}
+      {blockId && (
+        <CalendarBlockInfo id={blockId} onClose={() => setBlockId(null)} />
       )}
       {selected && (
         <ReservationInspector id={selected} onClose={() => setSelected(null)} />
@@ -167,7 +222,12 @@ export function MobileReservations() {
             <span>Canal</span>
             <select value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="">Todos los canales</option>
-              {[...new Set(all.map((r) => r.source))].sort().map((s) => (
+              {[
+                ...new Set([
+                  ...all.map((r) => r.source),
+                  ...allImported.map((s) => importedChannel(s.block!)),
+                ]),
+              ].sort().map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>

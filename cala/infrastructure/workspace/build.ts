@@ -1,4 +1,5 @@
 import type { Database, Json } from "@/cala/infrastructure/db/database.types";
+import { blockSource } from "@/cala/domain/inventory/block-source";
 import type {
   Concept,
   JobStatus,
@@ -253,6 +254,7 @@ export const pieces: Partial<Record<keyof Snapshot, Piece>> = {
       arrival: block.start_date,
       departure: block.end_date,
       reason: block.reason,
+      otaImport: blockSource(block).external || undefined,
       active: block.status === "active",
     })),
   },

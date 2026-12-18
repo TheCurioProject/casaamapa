@@ -1,8 +1,40 @@
 "use client";
-import { uiLocale } from "@/cala/lib/format";
+import { shortDate, uiLocale } from "@/cala/lib/format";
 import { useCallback, useSyncExternalStore } from "react";
 import { monthStart } from "@/cala/domain/calendar/layout";
 import { addDays } from "@/cala/domain/shared/dates";
+import type { CSSProperties } from "react";
+import type { InventoryBlock } from "@/cala/domain/model";
+import { importedChannel, type CalendarStay } from "@/cala/domain/calendar/stays";
+import { providerForSource } from "@/cala/domain/messaging/ota";
+import { otaGuides, type ConnectorProvider } from "@/cala/features/integrations/connectors";
+
+export function otaCalendarLabel(block?: InventoryBlock) {
+  return block?.otaImport ? block.otaGuestName ?? importedChannel(block) : undefined;
+}
+
+/** "Llega hoy", "Sale mañana", "Llega el 24 dic": a key for t() and its value. */
+export function stayDayNote(kind: "arrival" | "departure", date: string, today: string) {
+  const verb = kind === "arrival" ? "Llega" : "Sale";
+  if (date === today) return { key: `${verb} hoy`, values: undefined };
+  if (date === addDays(today, 1)) return { key: `${verb} mañana`, values: undefined };
+  return { key: `${verb} el {date}`, values: { date: shortDate(date) } };
+}
+
+/** Text a list search looks into for an imported stay. */
+export const importedStayText = (stay: CalendarStay, unitName = "") =>
+  `${stay.block?.otaGuestName ?? ""} ${stay.block?.reason ?? ""} ${unitName}`.toLocaleLowerCase();
+
+/**
+ * Channel colour of an imported OTA block, the same hue the calendar assistant
+ * uses for that channel (the block's reason starts with the channel name).
+ */
+export function otaCalendarTone(block?: InventoryBlock): CSSProperties | undefined {
+  if (!block?.otaImport) return undefined;
+  const found = providerForSource(block.reason);
+  const provider: ConnectorProvider = found && found in otaGuides ? (found as ConnectorProvider) : "other";
+  return { "--ota-hue": otaGuides[provider].hue } as CSSProperties;
+}
 
 /** Every day of the month that contains `value`, from the 1st to the last. */
 export function monthDays(value: string) {

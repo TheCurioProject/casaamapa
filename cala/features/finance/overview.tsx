@@ -211,6 +211,14 @@ export function FinanceOverview({
       )}
       {report && (
         <>
+          {report.totals.importedBookings > 0 && (
+            <div className="notice">
+              {t(
+                "{count} estancias vienen de calendarios conectados (Airbnb, Google…): cuentan en reservas, noches y ocupación, pero el canal no envía su importe.",
+                { count: report.totals.importedBookings },
+              )}
+            </div>
+          )}
           <div className="finance-kpis">
             <KpiCard
               icon="finance"
@@ -413,7 +421,7 @@ export function FinanceOverview({
                         <td data-label={t("Cancelaciones")} className="align-right">{b.cancellations}</td>
                         <td data-label={t("Ocupación")} className="align-right">{pct(b.occupancy)}</td>
                         <td data-label="ADR" className="align-right mono">
-                          {b.nights ? fmt(Math.round(b.revenueMinor / b.nights)) : "—"}
+                          {b.pricedNights ? fmt(Math.round(b.revenueMinor / b.pricedNights)) : "—"}
                         </td>
                         <td data-label={t("Cobrado")} className="align-right mono">{fmt(b.collectedMinor)}</td>
                       </tr>

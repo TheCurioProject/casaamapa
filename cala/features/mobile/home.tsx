@@ -9,6 +9,13 @@ import {
   ReservationForm,
   ReservationInspector,
 } from "@/cala/features/reservations/components";
+import { CalendarBlockInfo } from "@/cala/features/reservations/calendar-actions";
+import {
+  otaCalendarLabel,
+  stayDayNote,
+} from "@/cala/features/reservations/calendar-shared";
+import { dailyStays, importedChannel } from "@/cala/domain/calendar/stays";
+import { useI18n } from "@/cala/lib/i18n";
 import { money } from "@/cala/lib/format";
 import { CustomizeWorkspace } from "@/cala/features/workspace/customize";
 import { RecentActivity } from "@/cala/features/workspace/activity";
@@ -16,6 +23,7 @@ import { SetupScore } from "@/cala/components/ui/setup-score";
 import { workspacePreferences } from "@/cala/domain/workspace/preferences";
 export function MobileHome() {
   const { data, can } = useWorkspace();
+  const { t } = useI18n();
   const [customize, setCustomize] = useState(false);
   const panels = workspacePreferences(
     data.workspacePreferences?.find(
@@ -30,19 +38,9 @@ export function MobileHome() {
   const [selected, setSelected] = useState<string | null>(null),
     [create, setCreate] = useState(false);
   const property = data.properties.find((p) => p.id === data.currentPropertyId);
-  const all = data.reservations.filter(
-    (r) =>
-      r.propertyId === data.currentPropertyId &&
-      !["cancelled", "no_show", "draft"].includes(r.status),
-  );
-  const arrivals = all.filter(
-    (r) =>
-      r.arrival === data.today && ["pending", "confirmed"].includes(r.status),
-  );
-  const departures = all.filter(
-    (r) => r.departure === data.today && r.status === "checked_in",
-  );
-  const inhouse = all.filter((r) => r.status === "checked_in");
+  const [blockId, setBlockId] = useState<string | null>(null);
+  // What the calendar shows: own reservations and the connected channels' stays.
+  const daily = dailyStays(data, data.currentPropertyId, data.today);
   const tasks = data.tasks.filter(
     (t) => t.propertyId === data.currentPropertyId && t.status !== "completed",
   );
@@ -56,7 +54,18 @@ export function MobileHome() {
     (c) => c.propertyId === data.currentPropertyId && c.status === "error",
   );
   const list =
-    tab === "arrival" ? arrivals : tab === "departure" ? departures : inhouse;
+    tab === "arrival"
+      ? daily.arriving
+      : tab === "departure"
+        ? daily.leaving
+        : daily.inHouse;
+  const note = (arrival: string, departure: string) => {
+    const n =
+      tab === "arrival"
+        ? stayDayNote("arrival", arrival, data.today)
+        : stayDayNote("departure", departure, data.today);
+    return t(n.key, n.values);
+  };
   return (
     <section className="m-home">
       <div className="m-screen-heading">
@@ -103,15 +112,15 @@ export function MobileHome() {
               {panels.metrics && (
                 <div className="m-today-summary" aria-label="Resumen de hoy">
                   <button onClick={() => setTab("arrival")}>
-                    <strong>{arrivals.length}</strong>
-                    <span>Llegadas</span>
+                    <strong>{daily.arrivalsToday.length}</strong>
+                    <span>Llegan hoy</span>
                   </button>
                   <button onClick={() => setTab("departure")}>
-                    <strong>{departures.length}</strong>
-                    <span>Salidas</span>
+                    <strong>{daily.departuresToday.length}</strong>
+                    <span>Salen hoy</span>
                   </button>
                   <button onClick={() => setTab("inhouse")}>
-                    <strong>{inhouse.length}</strong>
+                    <strong>{daily.inHouse.length}</strong>
                     <span>En casa</span>
                   </button>
                 </div>
@@ -128,16 +137,16 @@ export function MobileHome() {
               {panels.daily && (
                 <>
                   <div className="m-section-title">
-                    <h2>El día de hoy</h2>
+                    <h2>Hoy y los próximos 7 días</h2>
                     <Link href="/admin/calendario">
                       Ver calendario <Icon name="chevron-right" size={15} />
                     </Link>
                   </div>
-                  <div className="m-segmented" aria-label="Estancias de hoy">
+                  <div className="m-segmented" aria-label="Estancias de hoy y los próximos días">
                     {(
                       [
-                        ["arrival", "Llegadas"],
-                        ["departure", "Salidas"],
+                        ["arrival", "Por llegar"],
+                        ["departure", "Por salir"],
                         ["inhouse", "En casa"],
                       ] as const
                     ).map(([key, label]) => (
@@ -152,21 +161,28 @@ export function MobileHome() {
                     ))}
                   </div>
                   <div className="m-stay-list">
-                    {list.map((r) => (
-                      <article className="m-stay-card" key={r.id}>
+                    {list.map(({ id, block, reservation: r, ...stay }) => (
+                      <article className="m-stay-card" key={id}>
                         <button
                           className="m-stay-open"
-                          onClick={() => setSelected(r.id)}
+                          onClick={() => (r ? setSelected(id) : setBlockId(id))}
                         >
-                          <span className={`m-state-mark ${r.status}`} />
+                          <span className={`m-state-mark ${r?.status ?? "confirmed"}`} />
                           <span>
-                            <strong>{guestName(data.guests, r.guestId)}</strong>
+                            <strong data-no-translate>
+                              {r
+                                ? guestName(data.guests, r.guestId)
+                                : otaCalendarLabel(block)}
+                            </strong>
                             <small>
-                              {data.units.find((u) => u.id === r.unitId)
+                              {data.units.find((u) => u.id === stay.unitId)
                                 ?.name ?? "Pendiente de asignar"}{" "}
-                              · {r.source}
+                              · {r ? r.source : importedChannel(block!)}
                             </small>
-                            <small>{r.confirmationCode}</small>
+                            <small>
+                              {note(stay.arrival, stay.departure)}
+                              {r && ` · ${r.confirmationCode}`}
+                            </small>
                           </span>
                           <Icon name="chevron-right" size={18} />
                         </button>
@@ -177,9 +193,9 @@ export function MobileHome() {
                     <Empty
                       title={
                         tab === "arrival"
-                          ? "Sin llegadas pendientes"
+                          ? "Sin llegadas en los próximos 7 días"
                           : tab === "departure"
-                            ? "Sin salidas pendientes"
+                            ? "Sin salidas en los próximos 7 días"
                             : "Todavía no hay huéspedes en casa"
                       }
                       description="Consulta el calendario para organizar los próximos días."
@@ -229,7 +245,7 @@ export function MobileHome() {
                 {money(
                   data.folioItems
                     .filter((i) =>
-                      inhouse.some((r) => r.id === i.reservationId),
+                      daily.inHouse.some((s) => s.id === i.reservationId),
                     )
                     .reduce((sum, i) => sum + i.amountMinor, 0),
                   property.currency,
@@ -243,6 +259,9 @@ export function MobileHome() {
           {panels.activity && <RecentActivity />}
           {panels.setup && <SetupScore />}
         </>
+      )}
+      {blockId && (
+        <CalendarBlockInfo id={blockId} onClose={() => setBlockId(null)} />
       )}
       {selected && (
         <ReservationInspector id={selected} onClose={() => setSelected(null)} />

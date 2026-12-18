@@ -3,6 +3,7 @@ import { allocatedRevenue, performance } from "./performance";
 import { summarizePayments } from "../reservations/payments";
 import { invariant } from "../shared/errors";
 import { sourceLabel } from "../messaging/ota";
+import { importedChannel, importedStays } from "../calendar/stays";
 
 /**
  * Financial overview (Smoobu "Analytics", plus money actually collected).
@@ -12,6 +13,8 @@ import { sourceLabel } from "../messaging/ota";
  * - Bookings / cancellations are counted by arrival date.
  * - Collected = payments received in the period (cash basis), net of refunds;
  *   security deposits are reported apart.
+ * - Stays imported from connected calendars count as bookings, nights and
+ *   occupancy. They carry no price, so ADR divides by priced nights only.
  */
 export type FinanceState = Pick<
   State,
@@ -39,6 +42,8 @@ export interface FinanceBucket {
   end: string;
   revenueMinor: number;
   nights: number;
+  /** Nights with a price in CALA (the base of ADR). */
+  pricedNights: number;
   bookings: number;
   bookingNights: number;
   cancellations: number;
@@ -163,6 +168,7 @@ export function financeOverview(state: FinanceState, filter: FinanceFilter) {
     ...b,
     revenueMinor: 0,
     nights: 0,
+    pricedNights: 0,
     bookings: 0,
     bookingNights: 0,
     cancellations: 0,
@@ -173,20 +179,22 @@ export function financeOverview(state: FinanceState, filter: FinanceFilter) {
     collectedMinor: 0,
   }));
   const channels = new Map<string, FinanceChannel>();
-  const channel = (raw: string) => {
-    const source = sourceLabel(raw || "direct");
+  const channel = (raw: string) => channelRow(sourceLabel(raw || "direct"));
+  const channelRow = (source: string) => {
     let c = channels.get(source);
     if (!c) channels.set(source, (c = { source, revenueMinor: 0, bookings: 0, nights: 0, cancellations: 0 }));
     return c;
   };
-  const perProperty = new Map<string, { revenueMinor: number; nights: number; bookings: number }>();
+  const perProperty = new Map<string, { revenueMinor: number; nights: number; pricedNights: number; bookings: number }>();
   // Arrival cohort extras (formerly only on the Reports screen).
   const timezone = new Map(state.properties.map((p) => [p.id, p.timezone ?? "UTC"]));
   const leadTimes: number[] = [];
   let directBookings = 0;
+  // Their booking date and exact origin are unknown.
+  let importedBookings = 0;
   const propRow = (id: string) => {
     let p = perProperty.get(id);
-    if (!p) perProperty.set(id, (p = { revenueMinor: 0, nights: 0, bookings: 0 }));
+    if (!p) perProperty.set(id, (p = { revenueMinor: 0, nights: 0, pricedNights: 0, bookings: 0 }));
     return p;
   };
 
@@ -211,11 +219,35 @@ export function financeOverview(state: FinanceState, filter: FinanceFilter) {
       const amount = allocatedRevenue(total, n, i);
       rows[b].revenueMinor += amount;
       rows[b].nights++;
+      rows[b].pricedNights++;
       const c = channel(r.source);
       c.revenueMinor += amount;
       c.nights++;
       const p = propRow(r.propertyId);
       p.revenueMinor += amount;
+      p.nights++;
+      p.pricedNights++;
+    }
+  }
+  for (const s of [...props].flatMap((id) => importedStays(state, id))) {
+    if (filter.inventoryTypeId && unitType.get(s.unitId!) !== filter.inventoryTypeId) continue;
+    const n = stayNights(s.arrival, s.departure);
+    if (n <= 0 || s.arrival >= filter.end || s.departure <= filter.start) continue;
+    const c = channelRow(importedChannel(s.block!));
+    const p = propRow(s.propertyId);
+    const arrivalBucket = bucketOf(s.arrival);
+    if (arrivalBucket >= 0) {
+      rows[arrivalBucket].bookings++;
+      rows[arrivalBucket].bookingNights += n;
+      importedBookings++;
+      c.bookings++;
+      p.bookings++;
+    }
+    for (let i = 0; i < n; i++) {
+      const b = bucketOf(addDay(s.arrival, i));
+      if (b < 0) continue;
+      rows[b].nights++;
+      c.nights++;
       p.nights++;
     }
   }
@@ -306,6 +338,7 @@ export function financeOverview(state: FinanceState, filter: FinanceFilter) {
     rows.reduce((n, r) => n + (r[k] as number), 0);
   const revenueMinor = sum("revenueMinor"),
     nights = sum("nights"),
+    pricedNights = sum("pricedNights"),
     capacity = sum("capacity"),
     occupied = sum("occupied");
   invariant(
@@ -317,14 +350,14 @@ export function financeOverview(state: FinanceState, filter: FinanceFilter) {
     bookingNights = sum("bookingNights");
   const properties: FinanceProperty[] = [...props]
     .map((id) => {
-      const p = perProperty.get(id) ?? { revenueMinor: 0, nights: 0, bookings: 0 };
+      const p = perProperty.get(id) ?? { revenueMinor: 0, nights: 0, pricedNights: 0, bookings: 0 };
       const occ = occupancyByProperty.get(id);
       return {
         propertyId: id,
         name: state.properties.find((x) => x.id === id)?.name ?? id,
         ...p,
         occupancy: occ?.capacity ? Math.min(occ.occupied / occ.capacity, 1) : null,
-        adrMinor: p.nights ? Math.round(p.revenueMinor / p.nights) : null,
+        adrMinor: p.pricedNights ? Math.round(p.revenueMinor / p.pricedNights) : null,
       };
     })
     .filter((p) => state.properties.some((x) => x.id === p.propertyId));
@@ -336,18 +369,20 @@ export function financeOverview(state: FinanceState, filter: FinanceFilter) {
     totals: {
       revenueMinor,
       nights,
+      pricedNights,
       bookings,
+      importedBookings,
       bookingNights,
       cancellations: sum("cancellations"),
       cancelledNights: sum("cancelledNights"),
       occupancy: capacity ? Math.min(occupied / capacity, 1) : null,
-      adrMinor: nights ? Math.round(revenueMinor / nights) : null,
+      adrMinor: pricedNights ? Math.round(revenueMinor / pricedNights) : null,
       revparMinor: capacity ? Math.round(revenueMinor / capacity) : null,
       averageStay: bookings ? bookingNights / bookings : null,
       averageLeadDays: leadTimes.length
         ? leadTimes.reduce((a, b) => a + b, 0) / leadTimes.length
         : null,
-      directShare: bookings ? directBookings / bookings : null,
+      directShare: bookings > importedBookings ? directBookings / (bookings - importedBookings) : null,
       cancellationRate:
         bookings + sum("cancellations")
           ? sum("cancellations") / (bookings + sum("cancellations"))

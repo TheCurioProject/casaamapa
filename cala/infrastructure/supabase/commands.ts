@@ -29,6 +29,8 @@ export const commandErrors: Record<string, string> = {
     "El mensaje cambió o ya no es un borrador editable. Recarga la conversación.",
   UNIT_CONFLICT:
     "La unidad o un espacio relacionado ya está ocupado o bloqueado en alguna noche de la estancia.",
+  INVALID_INVENTORY_OR_OCCUPANCY:
+    "Los huéspedes superan la capacidad de este alojamiento. Revisa adultos y menores.",
   NO_AVAILABILITY:
     "No hay disponibilidad para todas las noches de la estancia.",
   ROOM_NOT_READY:
@@ -106,6 +108,7 @@ export const commandErrors: Record<string, string> = {
     "Los pagos cobrados con Stripe no se editan ni se borran desde CALA.",
   INVALID_PAYMENT: "Revisa el concepto, el método, el estado y el importe del pago.",
   INVALID_AMOUNT: "El importe debe ser mayor que cero.",
+  INVALID_PRICE: "Escribe un precio válido para la estancia.",
   DUPLICATE_MAPPING:
     "Cada alojamiento y cada ID del canal solo puede vincularse una vez.",
 };

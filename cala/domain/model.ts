@@ -180,6 +180,13 @@ export interface InventoryBlock {
   departure: string;
   reason: string;
   active: boolean;
+  /**
+   * Stay brought by a connected calendar (Airbnb, Booking.com…). Casa Amapa
+   * reads it from the reason the importer writes (inventory/block-source.ts).
+   */
+  otaImport?: boolean;
+  /** Not kept in Casa Amapa: imported stays show their channel. */
+  otaGuestName?: string;
 }
 export interface RatePlan {
   id: string;

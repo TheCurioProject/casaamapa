@@ -1,0 +1,302 @@
+/* Phone with a country menu (phone-field.tsx). Colours come from the panel's
+   theme (tokens.css) or, on the guests' page, from booking.css. Selectors are
+   doubled (.pf.pf) to win over each page's own input and button rules. */
+.pf,
+.pf-menu {
+  --pf-bg: var(--surface, var(--paper));
+  --pf-text: var(--text, var(--ink));
+  --pf-line: var(--border, var(--line));
+  --pf-accent: var(--accent, var(--pacific));
+  --pf-soft: var(--accent-soft, var(--foam));
+}
+.pf.pf.pf {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--pf-line);
+  border-radius: 12px;
+  background: var(--pf-bg);
+  color: var(--pf-text);
+}
+.field > label:has(+ .pf) {
+  font-weight: 500;
+}
+.pf.pf.pf:focus-within {
+  border-color: var(--pf-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pf-accent) 20%, transparent);
+}
+.pf.pf.bad {
+  border-color: var(--danger, var(--error));
+}
+.pf.pf.pf .pf-code {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 10px 0 11px;
+  border: 0;
+  border-right: 1px solid var(--pf-line);
+  border-radius: 11px 0 0 11px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pf.pf.pf .pf-code:hover:not(:disabled),
+.pf.pf.pf .pf-code[aria-expanded="true"] {
+  background: var(--pf-soft);
+}
+.pf.pf.pf .pf-code:focus-visible {
+  outline: 2px solid var(--pf-accent);
+  outline-offset: -2px;
+}
+.pf.pf.pf .pf-code svg {
+  flex: none;
+  opacity: 0.65;
+}
+.pf.pf.pf .pf-flag,
+.pf-menu .pf-flag {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 18px;
+  max-width: none;
+  border-radius: 3px;
+  background: var(--pf-soft);
+  box-shadow: 0 0 0 1px rgb(16 42 42 / 0.14);
+}
+.pf.pf.pf .pf-number {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  border: 0;
+  border-radius: 0 11px 11px 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-menu.pf-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--pf-line);
+  border-radius: 14px;
+  background: var(--pf-bg);
+  color: var(--pf-text);
+  max-width: none;
+  overflow: hidden;
+  box-shadow: 0 18px 50px -12px rgb(6 24 24 / 0.38);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.pf-menu.pf-menu[open] {
+  display: flex;
+  animation: pf-drop 0.16s ease-out;
+}
+.pf-menu.pf-menu::backdrop {
+  background: transparent;
+}
+.pf-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pf-head {
+  display: none;
+}
+.pf-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--pf-line);
+}
+.pf-search svg {
+  flex: none;
+  opacity: 0.6;
+}
+.pf-menu.pf-menu .pf-search input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: inherit;
+  font-size: 14px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.pf-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  outline: none;
+}
+.pf-menu.pf-menu .pf-list p {
+  margin: 0;
+  padding: 9px 10px 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pf-menu.pf-menu .pf-list .pf-none {
+  padding: 22px 16px;
+  font-size: 14px;
+  font-weight: 400;
+  text-align: center;
+}
+.pf-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.pf-option > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pf-option > b {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.pf-option > svg {
+  flex: none;
+  color: var(--pf-accent);
+}
+.pf-option[aria-selected="true"] > span {
+  font-weight: 600;
+}
+
+/* Keyboard and mouse show where they are; a finger only sees what it presses. */
+@media (hover: hover) and (pointer: fine) {
+  .pf-option.active {
+    background: var(--pf-soft);
+  }
+}
+@media not all and (hover: hover) and (pointer: fine) {
+  .pf-option:active {
+    background: var(--pf-soft);
+  }
+}
+
+/* Fingers: tablets and phones. 16px so iOS doesn't zoom in. */
+@media (pointer: coarse) {
+  .pf.pf.pf .pf-code {
+    min-height: 46px;
+    font-size: 16px;
+  }
+  .pf-menu.pf-menu {
+    font-size: 16px;
+  }
+  .pf-menu.pf-menu .pf-search input {
+    min-height: 52px;
+    font-size: 16px;
+  }
+  .pf-option {
+    min-height: 50px;
+  }
+  .pf-menu .pf-flag {
+    width: 28px;
+    height: 21px;
+  }
+}
+
+/* Phone, also lying down: sheet from the bottom (when, in phone-field.tsx). */
+.pf-menu.pf-menu[data-mode="sheet"] {
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 88dvh;
+  border-width: 1px 0 0;
+  border-radius: 22px 22px 0 0;
+  font-size: 16px;
+}
+.pf-menu.pf-menu[data-mode="sheet"][open] {
+  animation: pf-up 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pf-menu.pf-menu[data-mode="sheet"]::backdrop {
+  background: rgb(6 24 24 / 0.5);
+}
+[data-mode="sheet"] .pf-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 10px 6px 20px;
+  font-size: 18px;
+}
+.pf-menu.pf-menu .pf-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+[data-mode="sheet"] .pf-search {
+  margin: 0 16px 6px;
+  border: 1px solid var(--pf-line);
+  border-radius: 12px;
+}
+.pf-menu.pf-menu[data-mode="sheet"] .pf-search input {
+  min-height: 48px;
+  font-size: 16px;
+}
+[data-mode="sheet"] .pf-list {
+  padding: 4px 10px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+/* The page behind stays still. */
+html:has(.pf-menu[open]) body {
+  overflow: hidden;
+}
+html:has(.pf-menu[open]) .dialog-scroll {
+  overflow: hidden;
+}
+
+@keyframes pf-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes pf-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-menu.pf-menu[open] {
+    animation: none !important;
+  }
+}

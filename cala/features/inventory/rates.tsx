@@ -115,9 +115,7 @@ export function Rates() {
     const current = cell(type, date);
     let amountMinor: number;
     try {
-      amountMinor = parseMoney(
-        value.replace(/[$\s]/g, "").replace(/,(?=\d{3}\b)/g, ""),
-      );
+      amountMinor = parseMoney(value);
     } catch (e) {
       notify(e instanceof Error ? e.message : tr("Importe no válido"), "error");
       return;
@@ -523,7 +521,7 @@ function RulesDialog({
     let fixed: number | null = null;
     if (price.trim()) {
       try {
-        fixed = parseMoney(price.replace(/[$\s]/g, ""));
+        fixed = parseMoney(price);
       } catch (e) {
         setError(e instanceof Error ? e.message : tr("Importe no válido"));
         return;

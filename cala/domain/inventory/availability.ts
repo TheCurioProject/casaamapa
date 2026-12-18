@@ -93,8 +93,40 @@ export function availability(
     available: Math.min(...daily.map((d) => d.available)),
   };
 }
-export function assertInventory(s: InventoryState, r: Reservation) {
+/**
+ * Nights a stay needs that it doesn't hold yet. While it stays in the same room
+ * (or type) its own nights are never asked for again: a connected calendar often
+ * brings the same stay back as a block. Same rule as pms_save_reservation.
+ */
+export function addedNights(
+  old: StaySpot | undefined,
+  next: StaySpot,
+): { arrival: string; departure: string }[] {
+  if (
+    !old ||
+    old.inventoryTypeId !== next.inventoryTypeId ||
+    old.unitId !== next.unitId ||
+    !overlaps(old.arrival, old.departure, next.arrival, next.departure)
+  )
+    return [{ arrival: next.arrival, departure: next.departure }];
+  return [
+    { arrival: next.arrival, departure: old.arrival },
+    { arrival: old.departure, departure: next.departure },
+  ].filter((x) => x.departure > x.arrival);
+}
+export type StaySpot = Pick<
+  Reservation,
+  "inventoryTypeId" | "unitId" | "arrival" | "departure"
+>;
+/** `old`: the stay as saved, when it is being edited. */
+export function assertInventory(
+  s: InventoryState,
+  r: Reservation,
+  old?: Reservation,
+) {
   nights(r.arrival, r.departure);
+  const held = old && consuming(old) ? old : undefined;
+  const pending = addedNights(held, r);
 
   const type = s.inventoryTypes.find(
     (t) =>
@@ -106,11 +138,14 @@ export function assertInventory(s: InventoryState, r: Reservation) {
     "El inventario no pertenece a esta propiedad.",
   );
   invariant(
-    r.adults + r.children <= type.maxOccupancy,
+    r.adults + r.children <= type.maxOccupancy ||
+      (held &&
+        held.inventoryTypeId === r.inventoryTypeId &&
+        r.adults + r.children <= held.adults + held.children),
     "OCCUPANCY",
     "La ocupación supera la capacidad.",
   );
-  if (r.unitId)
+  if (r.unitId && r.unitId !== held?.unitId)
     invariant(
       s.units.some(
         (u) =>
@@ -134,27 +169,19 @@ export function assertInventory(s: InventoryState, r: Reservation) {
     "COMPOSITE_UNIT_REQUIRED",
     "Asigna una unidad para reservar inventario compuesto de habitaciones y camas.",
   );
-  const available = availability(s, type.id, r.arrival, r.departure, r.id);
-  invariant(
-    available.available > 0,
-    "NO_AVAILABILITY",
-    "No hay disponibilidad para todas las noches de la estancia.",
-    409,
-  );
-  if (r.unitId) {
-    const unit = s.units.find(
-      (u) => u.id === r.unitId && u.inventoryTypeId === type.id && u.active,
-    );
+  for (const { arrival, departure } of pending) {
     invariant(
-      unit,
-      "INVALID_UNIT",
-      "La unidad no pertenece al inventario seleccionado.",
-    );
-    invariant(
-      unitAvailable(s, unit.id, r.arrival, r.departure, r.id),
-      "UNIT_CONFLICT",
-      "La unidad o uno de sus espacios relacionados ya está ocupado o bloqueado.",
+      availability(s, type.id, arrival, departure, r.id).available > 0,
+      "NO_AVAILABILITY",
+      "No hay disponibilidad para todas las noches de la estancia.",
       409,
     );
+    if (r.unitId)
+      invariant(
+        unitAvailable(s, r.unitId, arrival, departure, r.id),
+        "UNIT_CONFLICT",
+        "La unidad o uno de sus espacios relacionados ya está ocupado o bloqueado.",
+        409,
+      );
   }
 }

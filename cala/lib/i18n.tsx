@@ -158,7 +158,6 @@ const base: Record<string, string> = {
   "Selecciona un huésped": "Select a guest",
   Nombre: "First name",
   Apellidos: "Last name",
-  "Teléfono internacional": "International phone",
   País: "Country",
   "Notas autorizadas": "Authorized notes",
   "Formato E.164, por ejemplo +525512345678":

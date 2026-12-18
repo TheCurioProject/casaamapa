@@ -158,7 +158,7 @@ export function CalendarBlockInfo({
     [error, setError] = useState("");
   return (
     <Modal
-      title="Detalle del bloqueo"
+      title={block?.otaImport ? "Detalle de la estancia" : "Detalle del bloqueo"}
       onClose={() => {
         if (!busy) onClose();
       }}

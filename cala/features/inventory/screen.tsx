@@ -1,4 +1,6 @@
 "use client";
+import { importedStays, reservationStay } from "@/cala/domain/calendar/stays";
+import { otaCalendarLabel } from "@/cala/features/reservations/calendar-shared";
 import { useState } from "react";
 import Link from "@/cala/components/ui/panel-link";
 import {
@@ -506,12 +508,13 @@ function RoomDialog({
   ).length;
   const blocks = data.blocks.filter((b) => b.unitId === unit.id && b.active);
   const stays = data.reservations.filter((r) => r.unitId === unit.id);
-  const next = stays
-    .filter(
-      (r) =>
-        r.departure >= data.today &&
-        ["pending", "confirmed", "checked_in"].includes(r.status),
-    )
+  const next = [
+    ...stays
+      .filter((r) => ["pending", "confirmed", "checked_in"].includes(r.status))
+      .map(reservationStay),
+    ...importedStays(data, unit.propertyId).filter((s) => s.unitId === unit.id),
+  ]
+    .filter((s) => s.departure >= data.today)
     .sort((a, b) => a.arrival.localeCompare(b.arrival))
     .slice(0, 3);
   const deletable = !isHouse && !stays.length;
@@ -554,10 +557,17 @@ function RoomDialog({
             <ul className="unit-stays">
               {next.map((r) => (
                 <li key={r.id}>
-                  <Link href={"/admin/reservas?reservation=" + r.id}>
-                    {shortDate(r.arrival)} — {shortDate(r.departure)} ·{" "}
-                    {r.confirmationCode}
-                  </Link>
+                  {r.reservation ? (
+                    <Link href={"/admin/reservas?reservation=" + r.id}>
+                      {shortDate(r.arrival)} — {shortDate(r.departure)} ·{" "}
+                      {r.reservation.confirmationCode}
+                    </Link>
+                  ) : (
+                    <>
+                      {shortDate(r.arrival)} — {shortDate(r.departure)} ·{" "}
+                      <span data-no-translate>{otaCalendarLabel(r.block)}</span>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>

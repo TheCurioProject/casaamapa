@@ -130,7 +130,7 @@ export const guide: GuideTopic[] = [
       title: "Inicio",
       summary: "El resumen del día: llegadas, salidas, huéspedes en casa, saldo por cobrar y lo que necesita tu atención.",
       steps: [
-        "Revisa las pestañas Llegadas, Salidas y En casa para preparar el día.",
+        "Revisa las pestañas Por llegar, Por salir y En casa: muestran hoy y los próximos 7 días, igual que el calendario, con las estancias de Airbnb, Google y otros canales conectados.",
         "«Necesita tu atención» lista unidades por limpiar, tareas y canales con incidencias.",
         "«Personalizar Inicio» muestra u oculta indicadores y bloques.",
       ],
@@ -139,7 +139,7 @@ export const guide: GuideTopic[] = [
       title: "Home",
       summary: "Today at a glance: arrivals, departures, in-house guests, balance due and what needs attention.",
       steps: [
-        "Use the Arrivals, Departures and In house tabs to plan the day.",
+        "Use the Arriving, Leaving and In house tabs: they show today and the next 7 days, just like the calendar, including stays from Airbnb, Google and other connected channels.",
         "«Needs your attention» lists units to clean, tasks and channels with issues.",
         "«Customize Home» shows or hides indicators and blocks.",
       ],

@@ -1399,3 +1399,63 @@ test("SQL reservation.save takes a manual total (finance.write only) and writes 
   ).rejects.toThrow();
   await db.exec("reset role");
 });
+
+test("SQL editing a stay keeps its nights although an imported calendar also covers them", async () => {
+  await db.exec("reset role");
+  const call = async (extra: object, key: string) => {
+    await as(ids.user);
+    try {
+      const r = await db.query<{ response: { id: string } }>("select public.pms_command($1::jsonb,$2) response", [
+        JSON.stringify({ ...command, arrival: "2028-10-10", departure: "2028-10-13", ...extra }),
+        key,
+      ]);
+      return r.rows[0].response.id;
+    } finally {
+      await db.exec("reset role");
+    }
+  };
+  const block = (a: string, d: string) =>
+    db.query("insert into public.inventory_blocks(organization_id,property_id,unit_id,start_date,end_date,reason) values($1,$2,$3,$4,$5,'Google Calendar · bloqueo por etiqueta')", [ids.org, ids.prop, ids.unit, a, d]);
+  const id = await call({}, "echo-create");
+  // The connected calendar repeats the stay, and has someone else two nights later.
+  await block("2028-10-10", "2028-10-13");
+  await block("2028-10-15", "2028-10-17");
+  await call({ id, version: 1, totalMinor: 840000 }, "echo-price");
+  const read = async () =>
+    (await db.query<{ total: number; d: string }>("select total_minor::int total,departure_date::text d from public.reservations where id=$1", [id])).rows[0];
+  expect(await read()).toEqual({ total: 840000, d: "2028-10-13" });
+  // Added nights are still checked; free ones are accepted.
+  await expect(call({ id, version: 2, departure: "2028-10-16" }, "echo-longer")).rejects.toThrow(/UNIT_CONFLICT|NO_AVAILABILITY/);
+  await call({ id, version: 2, departure: "2028-10-15" }, "echo-two-more");
+  expect((await read()).d).toBe("2028-10-15");
+  // Another stay can never take those nights, nor can this one jump onto taken ones.
+  await expect(call({}, "echo-other")).rejects.toThrow(/UNIT_CONFLICT|NO_AVAILABILITY/);
+  await expect(call({ id, version: 3, arrival: "2028-10-15", departure: "2028-10-17" }, "echo-jump")).rejects.toThrow(/UNIT_CONFLICT|NO_AVAILABILITY/);
+  await expect(call({ id, version: 3, departure: "2028-10-15", adults: 9 }, "echo-people")).rejects.toThrow(/OCCUPANCY/);
+  // Nor does the repeated block stop the arrival.
+  await db.query("update public.units set housekeeping_status='clean' where id=$1", [ids.unit]);
+  await call({ type: "reservation.transition", id, version: 3, status: "checked_in" }, "echo-checkin");
+});
+
+test("SQL rate restrictions added later do not stop editing an unchanged stay", async () => {
+  await db.exec("reset role");
+  const call = async (extra: object, key: string) => {
+    await as(ids.user);
+    try {
+      const r = await db.query<{ response: { id: string } }>("select public.pms_command($1::jsonb,$2) response", [
+        JSON.stringify({ ...command, arrival: "2028-11-10", departure: "2028-11-12", ...extra }),
+        key,
+      ]);
+      return r.rows[0].response.id;
+    } finally {
+      await db.exec("reset role");
+    }
+  };
+  const id = await call({}, "closed-create");
+  await db.query(
+    "insert into public.rate_day(organization_id,property_id,rate_plan_id,inventory_type_id,stay_date,occupancy_key,amount_minor,currency,min_stay,max_stay,closed) values($1,$2,$3,$4,'2028-11-10','base',90000,'MXN',1,30,true)",
+    [ids.org, ids.prop, ids.plan, ids.type],
+  );
+  await call({ id, version: 1, totalMinor: 50000 }, "closed-price");
+  await expect(call({ id, version: 2, departure: "2028-11-13" }, "closed-longer")).rejects.toThrow(/RATE_RESTRICTION/);
+});

@@ -4,7 +4,7 @@ import type { Reservation, ReservationStatus } from "@/cala/domain/model";
 import { permit, audit, result, checkVersion, event } from "../context";
 import { invariant } from "@/cala/domain/shared/errors";
 import { assertInventory } from "@/cala/domain/inventory/availability";
-import { priceStay } from "@/cala/domain/reservations/pricing";
+import { priceStay, sameStay } from "@/cala/domain/reservations/pricing";
 import { membership } from "@/cala/domain/identity/permissions";
 import { nights } from "@/cala/domain/shared/dates";
 const transitions: Record<ReservationStatus, ReservationStatus[]> = {
@@ -272,6 +272,7 @@ export function reservationCommand(c: Context, cmd: Command) {
       cmd.ratePlanId,
       cmd.arrival,
       cmd.departure,
+      !(old && old.status !== "draft" && old.unitId === cmd.unitId && sameStay(old, cmd)),
     );
     const manual = cmd.totalMinor ?? null;
     if (manual !== null)
@@ -299,7 +300,7 @@ export function reservationCommand(c: Context, cmd: Command) {
       totalMinor: manual ?? quote.totalMinor,
       createdAt: old?.createdAt ?? c.now,
     };
-    assertInventory(s, r);
+    assertInventory(s, r, old);
     if (old) Object.assign(old, r);
     else s.reservations.push(r);
     const item = s.folioItems.find(
@@ -360,7 +361,7 @@ export function reservationCommand(c: Context, cmd: Command) {
       );
     }
     const updated = { ...r, status: cmd.status };
-    assertInventory(s, updated);
+    assertInventory(s, updated, r);
     r.status = cmd.status;
     r.version++;
     if (cmd.status === "checked_out" && r.unitId) {

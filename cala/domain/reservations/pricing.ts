@@ -1,6 +1,7 @@
-import type { State } from "../model";
+import type { Reservation, State } from "../model";
 import { nights } from "../shared/dates";
 import { invariant } from "../shared/errors";
+/** `rules: false` prices a stay already sold: later restrictions don't apply to it. */
 export function priceStay(
   s: Pick<State, "properties" | "inventoryTypes" | "ratePlans" | "rateDays">,
   propertyId: string,
@@ -8,6 +9,7 @@ export function priceStay(
   ratePlanId: string,
   arrival: string,
   departure: string,
+  rules = true,
 ) {
   const days = nights(arrival, departure);
   const type = s.inventoryTypes.find(
@@ -30,7 +32,7 @@ export function priceStay(
         d.ratePlanId === ratePlanId &&
         d.date === date,
     );
-    if (day) {
+    if (day && rules) {
       invariant(
         !day.closed,
         "RATE_CLOSED",
@@ -57,7 +59,7 @@ export function priceStay(
       d.date === departure,
   );
   invariant(
-    !departureRate?.ctd,
+    !rules || !departureRate?.ctd,
     "DEPARTURE_CLOSED",
     "No se permiten salidas en esa fecha.",
   );
@@ -76,3 +78,14 @@ export function priceStay(
     nights: days.length,
   };
 }
+
+/** An edition that keeps room type, plan and dates. */
+export const sameStay = (
+  a: Pick<Reservation, StayKey>,
+  b: Pick<Reservation, StayKey>,
+) =>
+  a.inventoryTypeId === b.inventoryTypeId &&
+  a.ratePlanId === b.ratePlanId &&
+  a.arrival === b.arrival &&
+  a.departure === b.departure;
+type StayKey = "inventoryTypeId" | "ratePlanId" | "arrival" | "departure";

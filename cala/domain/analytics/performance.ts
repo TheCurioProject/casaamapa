@@ -2,6 +2,7 @@ import type { Snapshot, State } from "../model";
 import { resources } from "../inventory/availability";
 import { nights, overlaps } from "../shared/dates";
 import { invariant } from "../shared/errors";
+import { importedChannel, isImportedStay } from "../calendar/stays";
 
 export type AnalyticsState = Pick<
   State,
@@ -19,7 +20,10 @@ export interface PerformanceDay {
   date: string;
   capacity: number;
   blocked: number;
+  /** Sold nights, with the stays imported from connected calendars. */
   occupied: number;
+  /** The part of `occupied` with no price in CALA (imported stays): left out of ADR. */
+  unpriced: number;
   roomRevenueMinor: number;
 }
 
@@ -79,28 +83,36 @@ export function performance(state: AnalyticsState, filter: PerformanceFilter) {
         ...(filter.includePending ? ["pending"] : []),
       ].includes(r.status),
   );
+  // Stays from connected calendars are sold nights, not closed ones. Filtering
+  // by a reservation source leaves them out, as blocked dates.
+  const blockResources = (b: AnalyticsState["blocks"][number]) =>
+    [...resources(state, b.unitId)].filter((id) => resourceIds.has(id));
+  const blocks = state.blocks
+    .filter(
+      (b) =>
+        b.active &&
+        b.propertyId === filter.propertyId &&
+        overlaps(filter.start, filter.end, b.arrival, b.departure),
+    )
+    .map((b) => ({ ...b, sold: !filter.source && isImportedStay(b), ids: blockResources(b) }))
+    .filter((b) => b.ids.length);
+  const imported = blocks.filter((b) => b.sold);
   const days: PerformanceDay[] = dates.map((date) => {
+    const tonight = blocks.filter((b) => b.arrival <= date && b.departure > date);
+    const importedIds = new Set(tonight.filter((b) => b.sold).flatMap((b) => b.ids));
     const blocked = new Set(
-      state.blocks
-        .filter(
-          (b) =>
-            b.active &&
-            b.propertyId === filter.propertyId &&
-            b.arrival <= date &&
-            b.departure > date,
-        )
-        .flatMap((b) =>
-          [...resources(state, b.unitId)].filter((id) => resourceIds.has(id)),
-        ),
+      tonight.filter((b) => !b.sold).flatMap((b) => b.ids).filter((id) => !importedIds.has(id)),
     );
     let occupied = 0,
       roomRevenueMinor = 0;
     for (const r of reservations) {
       if (r.arrival > date || r.departure <= date) continue;
-      occupied += r.unitId
+      const ids = r.unitId
         ? [...resources(state, r.unitId)].filter((id) => resourceIds.has(id))
-            .length
-        : 1;
+        : null;
+      occupied += ids ? ids.length : 1;
+      // The same night never counts twice.
+      ids?.forEach((id) => importedIds.delete(id));
       const duration = Math.round(
         (Date.parse(r.departure) - Date.parse(r.arrival)) / 86400000,
       );
@@ -113,7 +125,8 @@ export function performance(state: AnalyticsState, filter: PerformanceFilter) {
       date,
       capacity: resourceIds.size,
       blocked: blocked.size,
-      occupied,
+      occupied: occupied + importedIds.size,
+      unpriced: importedIds.size,
       roomRevenueMinor,
     };
   });
@@ -122,6 +135,7 @@ export function performance(state: AnalyticsState, filter: PerformanceFilter) {
   const sold = sum("occupied"),
     capacity = sum("capacity"),
     blocked = sum("blocked"),
+    priced = sold - sum("unpriced"),
     roomRevenueMinor = sum("roomRevenueMinor");
   invariant(
     Number.isSafeInteger(roomRevenueMinor) &&
@@ -145,8 +159,7 @@ export function performance(state: AnalyticsState, filter: PerformanceFilter) {
       source,
       count: cancelled.filter((r) => r.source === source).length,
     }));
-  const channels = [...new Set(reservations.map((r) => r.source))]
-    .sort()
+  const ownChannels = [...new Set(reservations.map((r) => r.source))]
     .map((source) => {
       const bookings = reservations.filter((r) => r.source === source);
       let revenueMinor = 0,
@@ -172,6 +185,26 @@ export function performance(state: AnalyticsState, filter: PerformanceFilter) {
         nights: soldNights,
       };
     });
+  const importedChannels = [...new Set(imported.map(importedChannel))].map((source) => {
+    const stays = imported.filter((b) => importedChannel(b) === source);
+    return {
+      source,
+      bookings: stays.length,
+      revenueMinor: 0,
+      nights: stays.reduce(
+        (n, b) =>
+          n +
+          nights(
+            b.arrival > filter.start ? b.arrival : filter.start,
+            b.departure < filter.end ? b.departure : filter.end,
+          ).length,
+        0,
+      ),
+    };
+  });
+  const channels = [...ownChannels, ...importedChannels].sort((a, b) =>
+    a.source < b.source ? -1 : a.source > b.source ? 1 : 0,
+  );
   const bookingDate = new Intl.DateTimeFormat("en-CA", {
     timeZone:
       state.properties.find((p) => p.id === filter.propertyId)?.timezone ??
@@ -189,7 +222,7 @@ export function performance(state: AnalyticsState, filter: PerformanceFilter) {
       );
     })
     .filter((v) => Number.isFinite(v) && v >= 0);
-  const stayLengths = reservations.map((r) =>
+  const stayLengths = [...reservations, ...imported].map((r) =>
     Math.round((Date.parse(r.departure) - Date.parse(r.arrival)) / 86400000),
   );
   const average = (values: number[]) =>
@@ -202,17 +235,17 @@ export function performance(state: AnalyticsState, filter: PerformanceFilter) {
     capacity,
     blocked,
     roomRevenueMinor,
-    bookings: reservations.length,
+    bookings: reservations.length + imported.length,
     cancellations,
     cancellationRate: arrivalCohort.length
       ? cancellations / arrivalCohort.length
       : null,
     occupancy: capacity ? sold / capacity : null,
     sellableOccupancy: capacity > blocked ? sold / (capacity - blocked) : null,
-    adrMinor: sold
+    adrMinor: priced
       ? Number(
-          (BigInt(roomRevenueMinor) + BigInt(Math.floor(sold / 2))) /
-            BigInt(sold),
+          (BigInt(roomRevenueMinor) + BigInt(Math.floor(priced / 2))) /
+            BigInt(priced),
         )
       : null,
     revparMinor: capacity

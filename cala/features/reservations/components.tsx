@@ -13,12 +13,21 @@ import {
   type Field,
 } from "@/cala/components/ui/primitives";
 import type { Guest, Reservation } from "@/cala/domain/model";
+import {
+  importedChannel,
+  reservationStay,
+  type CalendarStay,
+} from "@/cala/domain/calendar/stays";
+import { otaCalendarLabel, otaCalendarTone } from "./calendar-shared";
 import { money, shortDate, dateTime } from "@/cala/lib/format";
-import { addDays } from "@/cala/domain/shared/dates";
+import { addDays, nights } from "@/cala/domain/shared/dates";
 import { moneyInput, parseMoney } from "@/cala/domain/shared/money";
 import { priceStay } from "@/cala/domain/reservations/pricing";
 import { useI18n } from "@/cala/lib/i18n";
 import { ReservationInvoice, sendInvoiceEmail } from "./invoice";
+import { formatGuest, guestProblem } from "@/cala/domain/shared/input-format";
+import { PhoneField } from "@/cala/components/ui/phone-field";
+import { RoomFields } from "./stay-fields";
 export function guestName(
   guests: { id: string; firstName: string; lastName: string }[],
   id: string,
@@ -54,7 +63,7 @@ function ReservationWizard({
   defaults?: { unitId: string; arrival: string; departure?: string };
 }) {
   const { data, command, can } = useWorkspace();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const types = data.inventoryTypes.filter(
     (item) => item.propertyId === data.currentPropertyId,
   );
@@ -97,7 +106,6 @@ function ReservationWizard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const selectedType = types.find((item) => item.id === typeId);
-  const units = data.units.filter((item) => item.inventoryTypeId === typeId);
   const nights = Math.max(
     1,
     Math.round((Date.parse(departure) - Date.parse(arrival)) / 86_400_000),
@@ -194,11 +202,7 @@ function ReservationWizard({
       if (guestMode === "new") {
         const guest = await command({
           type: "guest.save",
-          firstName,
-          lastName,
-          email,
-          phone,
-          country: country.toUpperCase(),
+          ...formatGuest({ firstName, lastName, email, phone, country }),
           notes: guestNotes,
         });
         finalGuestId = guest.id;
@@ -307,17 +311,19 @@ function ReservationWizard({
                 </select>
               </label>
             ) : (
-              <div className="form-grid wizard-form-grid">
+              <div className="form-grid wizard-form-grid" data-fields>
                 <WizardField
                   label={t("Nombre")}
                   value={firstName}
                   onChange={setFirstName}
+                  format="name"
                   required
                 />
                 <WizardField
                   label={t("Apellidos")}
                   value={lastName}
                   onChange={setLastName}
+                  format="name"
                   required
                 />
                 <WizardField
@@ -326,18 +332,21 @@ function ReservationWizard({
                   onChange={setEmail}
                   type="email"
                 />
-                <WizardField
-                  label={t("Teléfono internacional")}
-                  value={phone}
-                  onChange={setPhone}
-                  type="tel"
-                  placeholder="+525512345678"
-                />
+                <div className="field">
+                  <label htmlFor="wizard-phone">{t("Teléfono")}</label>
+                  <PhoneField
+                    id="wizard-phone"
+                    lang={locale}
+                    value={phone}
+                    onChange={setPhone}
+                  />
+                </div>
                 <WizardField
                   label={t("País")}
                   value={country}
                   onChange={setCountry}
-                  maxLength={2}
+                  format="country"
+                  maxLength={60}
                   required
                 />
                 <label className="field">
@@ -355,36 +364,31 @@ function ReservationWizard({
 
         {step === 1 && (
           <div className="wizard-stage form-grid wizard-form-grid">
-            <label className="field">
-              <span>{t("Tipo de alojamiento")}</span>
-              <select
-                value={typeId}
-                onChange={(event) => {
-                  setTypeId(event.target.value);
-                  setUnitId("");
-                }}
-              >
-                {types.map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name} · {money(type.baseRateMinor)} / {t("noche")}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>{t("Unidad")}</span>
-              <select
-                value={unitId}
-                onChange={(event) => setUnitId(event.target.value)}
-              >
-                <option value="">{t("Asignar más tarde")}</option>
-                {units.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {unit.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <WizardField
+              label={t("Llegada")}
+              value={arrival}
+              onChange={setArrival}
+              type="date"
+              required
+            />
+            <WizardField
+              label={t("Salida")}
+              value={departure}
+              onChange={setDeparture}
+              type="date"
+              required
+              min={addDays(arrival, 1)}
+            />
+            <RoomFields
+              typeId={typeId}
+              unitId={unitId}
+              arrival={arrival}
+              departure={departure}
+              onChange={(next) => {
+                setTypeId(next.typeId);
+                setUnitId(next.unitId);
+              }}
+            />
             <label className="field">
               <span>{t("Plan de tarifas")}</span>
               <select
@@ -409,21 +413,6 @@ function ReservationWizard({
                 <option value="draft">{t("Borrador")}</option>
               </select>
             </label>
-            <WizardField
-              label={t("Llegada")}
-              value={arrival}
-              onChange={setArrival}
-              type="date"
-              required
-            />
-            <WizardField
-              label={t("Salida")}
-              value={departure}
-              onChange={setDeparture}
-              type="date"
-              required
-              min={addDays(arrival, 1)}
-            />
             <WizardNumber
               label={t("Adultos")}
               value={adults}
@@ -575,6 +564,12 @@ function ReservationWizard({
                   (!firstName.trim() || !lastName.trim())
                 )
                   return setError(t("Nombre") + " / " + t("Apellidos"));
+                if (step === 0 && guestMode === "new") {
+                  const problem = guestProblem(
+                    formatGuest({ email, phone, country }),
+                  );
+                  if (problem) return setError(t(problem));
+                }
                 if (step === 1 && departure <= arrival)
                   return setError(
                     t("La salida debe ser posterior a la llegada."),
@@ -613,6 +608,7 @@ function WizardField({
   placeholder,
   maxLength,
   min,
+  format,
 }: {
   label: string;
   value: string;
@@ -622,6 +618,8 @@ function WizardField({
   placeholder?: string;
   maxLength?: number;
   min?: string;
+  /** See lib/field-formatter.ts. */
+  format?: string;
 }) {
   return (
     <label className="field">
@@ -637,6 +635,7 @@ function WizardField({
         placeholder={placeholder}
         maxLength={maxLength}
         min={min}
+        data-format={format}
       />
     </label>
   );
@@ -699,6 +698,14 @@ function ReservationEditor({
     (p) => p.propertyId === data.currentPropertyId,
   );
   const canPrice = can("finance.write");
+  const [unitId, setUnitId] = useState(
+    reservation.unitId ?? defaults?.unitId ?? "",
+  );
+  // Live copy of the dates in the form, to show which rooms are free.
+  const [stay, setStay] = useState({
+    arrival: reservation.arrival,
+    departure: reservation.departure,
+  });
   const fields: Field[] = [
     {
       name: "guestId",
@@ -709,18 +716,6 @@ function ReservationEditor({
         value: g.id,
         label: guestName(data.guests, g.id),
       })),
-    },
-    {
-      name: "unitId",
-      label: t("Unidad"),
-      type: "select",
-      value: reservation?.unitId ?? defaults?.unitId ?? "",
-      options: [
-        { value: "", label: t("Asignar más tarde") },
-        ...data.units
-          .filter((u) => u.inventoryTypeId === typeId)
-          .map((u) => ({ value: u.id, label: u.name })),
-      ],
     },
     {
       name: "ratePlanId",
@@ -812,18 +807,27 @@ function ReservationEditor({
         />
       ) : (
         <>
-          <label className="field">
-            <span>{t("Tipo de alojamiento")}</span>
-            <select value={typeId} onChange={(e) => setTypeId(e.target.value)}>
-              {types.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.name} · {money(type.baseRateMinor)} / {t("noche")}
-                </option>
-              ))}
-            </select>
-          </label>
+          <RoomFields
+            typeId={typeId}
+            unitId={unitId}
+            arrival={stay.arrival}
+            departure={stay.departure}
+            reservation={reservation}
+            onChange={(next) => {
+              setTypeId(next.typeId);
+              setUnitId(next.unitId);
+            }}
+          />
+          <div
+            onChange={(event) => {
+              const { name, value } = event.target as unknown as {
+                name: string;
+                value: string;
+              };
+              if (name in stay) setStay({ ...stay, [name]: value });
+            }}
+          >
           <Form
-            key={typeId}
             fields={fields}
             submit={t("Guardar cambios")}
             onCancel={onClose}
@@ -836,7 +840,7 @@ function ReservationEditor({
                   : {}),
                 status: reservation?.status ?? values.status,
                 inventoryTypeId: typeId,
-                unitId: values.unitId || null,
+                unitId: unitId || null,
                 ...(reservation
                   ? { id: reservation.id, version: reservation.version }
                   : {}),
@@ -844,6 +848,7 @@ function ReservationEditor({
               onClose();
             }}
           />
+          </div>
         </>
       )}
       {can("reservation.cancel") && (
@@ -1108,11 +1113,11 @@ export function GuestEditor({
           },
           {
             name: "phone",
-            label: t("Teléfono internacional"),
+            label: t("Teléfono"),
             type: "tel" as const,
             value: guest?.phone ?? "",
             required: false,
-            help: t("Formato E.164, por ejemplo +525512345678"),
+            help: t("Elige la lada por su bandera y escribe solo el número."),
           },
           {
             name: "country",
@@ -1173,10 +1178,12 @@ export function GuestEditor({
         submit={t("Guardar huésped")}
         onCancel={onClose}
         onSubmit={async (values) => {
+          const details = formatGuest(values);
+          const problem = guestProblem(details);
+          if (problem) throw new Error(t(problem));
           await command({
             type: "guest.save",
-            ...values,
-            country: String(values.country).toUpperCase(),
+            ...details,
             ...(guest ? { id: guest.id, version: guest.version } : {}),
           });
           onClose();
@@ -1186,16 +1193,56 @@ export function GuestEditor({
   );
 }
 
+/**
+ * CALA reservations, or calendar stays when the list also shows the ones
+ * imported from a channel (those open their calendar detail with `onImported`).
+ */
 export function ReservationTable({
-  reservations,
+  reservations = [],
+  stays = reservations.map(reservationStay),
   onSelect,
+  onImported,
+  note,
 }: {
-  reservations: Reservation[];
+  reservations?: Reservation[];
+  stays?: CalendarStay[];
   onSelect: (id: string) => void;
+  onImported?: (blockId: string) => void;
+  /** Short line under the dates ("Llega mañana"). */
+  note?: (stay: CalendarStay) => string;
 }) {
   const { data, can } = useWorkspace();
   const { t } = useI18n();
-  if (!reservations.length)
+  const rows = stays.map((s) => {
+    const r = s.reservation;
+    const n = nights(s.arrival, s.departure).length;
+    const unit = data.units.find((u) => u.id === s.unitId);
+    return {
+      ...s,
+      name: r ? guestName(data.guests, r.guestId) : otaCalendarLabel(s.block)!,
+      detail: r ? r.confirmationCode : importedChannel(s.block!),
+      people: r
+        ? t("{count} huéspedes", { count: r.adults + r.children })
+        : t(n === 1 ? "{n} noche" : "{n} noches", { n }),
+      unitName: unit?.name ?? t("Sin asignar"),
+      type: data.inventoryTypes.find(
+        (x) => x.id === (r?.inventoryTypeId ?? unit?.inventoryTypeId),
+      )?.name,
+      badge: r ? (
+        <Badge status={r.status} />
+      ) : (
+        <span
+          className="ota-calendar-label ota-channel"
+          style={otaCalendarTone(s.block)}
+          data-no-translate
+        >
+          {importedChannel(s.block!)}
+        </span>
+      ),
+      open: () => (r ? onSelect(r.id) : onImported?.(s.id)),
+    };
+  });
+  if (!rows.length)
     return (
       <Empty
         title={t("Todo listo por aquí")}
@@ -1221,7 +1268,7 @@ export function ReservationTable({
             </tr>
           </thead>
           <tbody>
-            {reservations.map((r) => (
+            {rows.map((r) => (
               <tr
                 key={r.id}
                 className="clickable-row"
@@ -1231,57 +1278,52 @@ export function ReservationTable({
                   if ((event.target as HTMLElement).closest("button, a"))
                     return;
                   if (window.getSelection()?.toString()) return;
-                  onSelect(r.id);
+                  r.open();
                 }}
               >
                 <td>
                   <button
                     className="guest-button"
-                    onClick={() => onSelect(r.id)}
+                    onClick={r.open}
                   >
                     <span className="avatar soft">
-                      {guestName(data.guests, r.guestId)
+                      {r.name
                         .split(" ")
                         .map((n) => n[0])
                         .slice(0, 2)
                         .join("")}
                     </span>
                     <span>
-                      <strong>{guestName(data.guests, r.guestId)}</strong>
-                      <small>{r.confirmationCode}</small>
+                      <strong data-no-translate>{r.name}</strong>
+                      <small data-no-translate>{r.detail}</small>
                     </span>
                   </button>
                 </td>
                 <td>
                   {shortDate(r.arrival)} — {shortDate(r.departure)}
                   <small>
-                    {t("{count} huéspedes", { count: r.adults + r.children })}
+                    {note ? `${note(r)} · ${r.people}` : r.people}
                   </small>
                 </td>
                 <td>
-                  {data.units.find((u) => u.id === r.unitId)?.name ??
-                    t("Sin asignar")}
-                  <small>
-                    {
-                      data.inventoryTypes.find(
-                        (t) => t.id === r.inventoryTypeId,
-                      )?.name
-                    }
-                  </small>
+                  {r.unitName}
+                  <small>{r.type}</small>
                 </td>
                 <td>
-                  <Badge status={r.status} />
+                  {r.badge}
                 </td>
                 {can("finance.read") && (
                   <td className="align-right mono">
-                    {money(r.totalMinor, r.currency)}
+                    {r.reservation
+                      ? money(r.reservation.totalMinor, r.reservation.currency)
+                      : "—"}
                   </td>
                 )}
                 <td>
                   <button
                     className="icon-button"
-                    aria-label={`${t("Abrir")} ${r.confirmationCode}`}
-                    onClick={() => onSelect(r.id)}
+                    aria-label={`${t("Abrir")} ${r.reservation ? r.detail : r.name}`}
+                    onClick={r.open}
                   >
                     <Icon name="chevron-right" />
                   </button>
@@ -1292,24 +1334,23 @@ export function ReservationTable({
         </table>
       </div>
       <div className="mobile-cards">
-        {reservations.map((r) => (
+        {rows.map((r) => (
           <button
             className="reservation-card"
             key={r.id}
-            onClick={() => onSelect(r.id)}
+            onClick={r.open}
           >
             <div className="row between">
-              <strong>{guestName(data.guests, r.guestId)}</strong>
-              <Badge status={r.status} />
+              <strong data-no-translate>{r.name}</strong>
+              {r.badge}
             </div>
             <span>
               {shortDate(r.arrival)} → {shortDate(r.departure)}
+              {note && ` · ${note(r)}`}
             </span>
             <div className="row between">
               <small>
-                {data.units.find((u) => u.id === r.unitId)?.name ??
-                  t("Sin asignar")}{" "}
-                · {r.confirmationCode}
+                {r.unitName} · {r.detail}
               </small>
               <Icon name="chevron-right" />
             </div>

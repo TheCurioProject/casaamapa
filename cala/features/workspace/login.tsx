@@ -167,6 +167,7 @@ export function WelcomeAuth({
               <input
                 name="email"
                 type="email"
+                data-format="off"
                 autoComplete="username"
                 value={invite.email}
                 readOnly
@@ -176,6 +177,7 @@ export function WelcomeAuth({
                 key={activatedEmail}
                 name="email"
                 type="email"
+                data-format="off"
                 required
                 autoComplete="username"
                 maxLength={255}

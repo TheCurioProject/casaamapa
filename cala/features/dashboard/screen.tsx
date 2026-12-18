@@ -6,6 +6,13 @@ import { usePanelRouter as useRouter } from "@/cala/lib/navigate";
 import { conceptLabels } from "@/cala/features/onboarding/screen";
 import { addDays, nights } from "@/cala/domain/shared/dates";
 import Link from "@/cala/components/ui/panel-link";
+import { performance } from "@/cala/domain/analytics/performance";
+import { dailyStays, type CalendarStay } from "@/cala/domain/calendar/stays";
+import {
+  otaCalendarLabel,
+  stayDayNote,
+} from "@/cala/features/reservations/calendar-shared";
+import { CalendarBlockInfo } from "@/cala/features/reservations/calendar-actions";
 import { useWorkspace } from "@/cala/features/workspace/context";
 import {
   SectionTitle,
@@ -37,36 +44,29 @@ export function Dashboard() {
   ).dashboard;
   const [tab, setTab] = useState("arrivals");
   const [selected, setSelected] = useState<string | null>(null);
+  const [blockId, setBlockId] = useState<string | null>(null);
   const [create, setCreate] = useState(false);
   const p = data.properties.find((p) => p.id === data.currentPropertyId);
-  const reservations = data.reservations.filter((r) => r.propertyId === p?.id);
   const units = data.units.filter((u) => u.propertyId === p?.id);
-  const occupied = reservations.filter(
-    (r) =>
-      r.arrival <= data.today &&
-      r.departure > data.today &&
-      ["confirmed", "checked_in", "pending"].includes(r.status),
-  );
-  const arrivals = reservations.filter(
-    (r) =>
-      r.arrival === data.today &&
-      ["confirmed", "pending", "checked_in"].includes(r.status),
-  );
-  const departures = reservations.filter(
-    (r) =>
-      r.departure === data.today &&
-      ["checked_in", "checked_out", "confirmed"].includes(r.status),
-  );
+  // What the calendar shows: own reservations and the connected channels' stays.
+  const daily = dailyStays(data, p?.id ?? "", data.today);
   const dirty = units.filter((u) => u.housekeeping === "dirty");
   const tasks = data.tasks.filter(
     (t) => t.propertyId === p?.id && t.status !== "completed",
   );
   const filtered =
     tab === "arrivals"
-      ? arrivals
+      ? daily.arriving
       : tab === "departures"
-        ? departures
-        : occupied;
+        ? daily.leaving
+        : daily.inHouse;
+  const dayNote = (stay: CalendarStay) => {
+    const n =
+      tab === "arrivals"
+        ? stayDayNote("arrival", stay.arrival, data.today)
+        : stayDayNote("departure", stay.departure, data.today);
+    return t(n.key, n.values);
+  };
   const total = data.folioItems
     .filter((i) => i.propertyId === p?.id)
     .reduce((a, b) => a + b.amountMinor, 0);
@@ -120,19 +120,23 @@ export function Dashboard() {
             <div className="stats">
               <Stat
                 label={t("Llegadas de hoy")}
-                value={arrivals.length}
+                value={daily.arrivalsToday.length}
                 icon="arrival"
-                note={t("Nuevas historias por recibir")}
+                note={t("{count} en los próximos 7 días", {
+                  count: daily.arriving.length,
+                })}
               />
               <Stat
                 label={t("Salidas de hoy")}
-                value={departures.length}
+                value={daily.departuresToday.length}
                 icon="departure"
-                note={t("Hasta la próxima estancia")}
+                note={t("{count} en los próximos 7 días", {
+                  count: daily.leaving.length,
+                })}
               />
               <Stat
                 label={t("En casa")}
-                value={occupied.length}
+                value={daily.inHouse.length}
                 icon="bed"
                 note={t("{count} unidades en tu propiedad", {
                   count: units.length,
@@ -164,7 +168,7 @@ export function Dashboard() {
                 <div className="panel-heading">
                   <div>
                     <p className="eyebrow">{t("EL RITMO DEL DÍA")}</p>
-                    <h2>{t("Hoy en tu propiedad")}</h2>
+                    <h2>{t("Hoy y los próximos 7 días")}</h2>
                   </div>
                   <Link href="/admin/calendario" className="text-link">
                     {t("Ver calendario")}{" "}
@@ -177,9 +181,9 @@ export function Dashboard() {
                   aria-label={t("Operación de hoy")}
                 >
                   {[
-                    ["arrivals", "Llegadas", arrivals.length],
-                    ["departures", "Salidas", departures.length],
-                    ["inhouse", "En casa", occupied.length],
+                    ["arrivals", "Por llegar", daily.arriving.length],
+                    ["departures", "Por salir", daily.leaving.length],
+                    ["inhouse", "En casa", daily.inHouse.length],
                   ].map(([id, label, count]) => (
                     <button
                       role="tab"
@@ -195,8 +199,10 @@ export function Dashboard() {
                 </div>
                 {can("reservation.read") ? (
                   <ReservationTable
-                    reservations={filtered}
+                    stays={filtered}
                     onSelect={setSelected}
+                    onImported={setBlockId}
+                    note={dayNote}
                   />
                 ) : (
                   <Empty
@@ -318,6 +324,9 @@ export function Dashboard() {
           </div>
         </>
       )}
+      {blockId && (
+        <CalendarBlockInfo id={blockId} onClose={() => setBlockId(null)} />
+      )}
       {selected && (
         <ReservationInspector id={selected} onClose={() => setSelected(null)} />
       )}{" "}
@@ -353,7 +362,6 @@ function Stat({
     </div>
   );
 }
-const ACTIVE = ["confirmed", "checked_in", "pending"];
 function conceptIcon(concept: string) {
   return concept === "hostel"
     ? "hostel"
@@ -454,34 +462,24 @@ function PropertyDetails({ id, onClose }: { id: string; onClose: () => void }) {
   const p = data.properties.find((x) => x.id === id)!;
   const isCurrent = id === data.currentPropertyId;
   const day = data.today;
-  const in30 = addDays(day, 30);
   const units = data.units.filter((u) => u.propertyId === id);
-  const res = data.reservations.filter(
-    (r) => r.propertyId === id && ACTIVE.includes(r.status),
-  );
-  const inHouse = res.filter((r) => r.arrival <= day && r.departure > day);
-  const arrivals = res.filter((r) => r.arrival === day);
-  const departures = data.reservations.filter(
-    (r) =>
-      r.propertyId === id &&
-      r.departure === day &&
-      ["checked_in", "checked_out", "confirmed"].includes(r.status),
-  );
-  const upcoming = res
-    .filter((r) => r.arrival > day && r.arrival <= in30)
-    .sort((a, b) => a.arrival.localeCompare(b.arrival));
-  // Occupied unit-nights over the next 30 days / available unit-nights.
-  let bookedNights = 0;
-  for (const r of res) {
-    const from = r.arrival > day ? r.arrival : day;
-    const to = r.departure < in30 ? r.departure : in30;
-    if (to > from) bookedNights += nights(from, to).length;
-  }
-  const capacity = Math.max(units.length * 30, 1);
-  const occupancy30 = Math.min(100, Math.round((bookedNights / capacity) * 100));
-  const occupancyToday = units.length
-    ? Math.min(100, Math.round((inHouse.length / units.length) * 100))
-    : 0;
+  const daily = dailyStays(data, id, day, 30);
+  const upcoming = daily.arriving.filter((s) => s.arrival > day);
+  // Same engine as the statistics, so every screen gives the same occupancy.
+  const occupancy = (end: string) =>
+    Math.min(
+      100,
+      Math.round(
+        (performance(data, {
+          propertyId: id,
+          start: day,
+          end,
+          includePending: true,
+        }).occupancy ?? 0) * 100,
+      ),
+    );
+  const occupancy30 = occupancy(addDays(day, 30));
+  const occupancyToday = occupancy(addDays(day, 1));
   const openTasks = data.tasks.filter(
     (x) => x.propertyId === id && x.status !== "completed",
   ).length;
@@ -525,13 +523,13 @@ function PropertyDetails({ id, onClose }: { id: string; onClose: () => void }) {
       icon: "occupancy-chart",
       meter: occupancy30,
     },
-    { label: t("Llegadas de hoy"), value: arrivals.length, icon: "arrival" },
+    { label: t("Llegadas de hoy"), value: daily.arrivalsToday.length, icon: "arrival" },
     {
       label: t("Salidas de hoy"),
-      value: departures.length,
+      value: daily.departuresToday.length,
       icon: "departure",
     },
-    { label: t("En casa"), value: inHouse.length, icon: "guests" },
+    { label: t("En casa"), value: daily.inHouse.length, icon: "guests" },
     {
       label: t("Tareas abiertas"),
       value: openTasks + dirty,
@@ -623,7 +621,9 @@ function PropertyDetails({ id, onClose }: { id: string; onClose: () => void }) {
           {upcoming.length ? (
             <ul>
               {upcoming.slice(0, 4).map((r) => {
-                const g = data.guests.find((x) => x.id === r.guestId);
+                const g = data.guests.find(
+                  (x) => x.id === r.reservation?.guestId,
+                );
                 return (
                   <li key={r.id}>
                     <span className="property-upcoming-date">
@@ -632,7 +632,8 @@ function PropertyDetails({ id, onClose }: { id: string; onClose: () => void }) {
                     <span className="property-upcoming-name">
                       {g
                         ? `${g.firstName} ${g.lastName}`.trim()
-                        : r.confirmationCode}
+                        : (r.reservation?.confirmationCode ??
+                          otaCalendarLabel(r.block))}
                     </span>
                     <small>
                       {t(

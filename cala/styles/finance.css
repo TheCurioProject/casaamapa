@@ -625,3 +625,123 @@
 @media (max-width: 420px) {
   .cala-admin .folio-charges :is(td, th) { padding-inline: 10px; }
 }
+
+/* ---------- Invoice: readable text first (screen, phone and PDF) ----------
+   The sheet used the panel's dense sizes (9–13px), so it had to be zoomed to be
+   read, above all once saved as PDF. Text now leads; the layout keeps its shape. */
+.cala-admin .invoice-sheet { font-size: calc(15px * var(--cala-fs, 1)); line-height: 1.5; }
+.cala-admin .invoice-header { padding: 28px 34px; }
+.cala-admin .invoice-header > div:first-child > span:last-child { font-size: calc(13px * var(--cala-fs, 1)); }
+.cala-admin .invoice-heading span { font-size: calc(12px * var(--cala-fs, 1)); letter-spacing: 0.1em; }
+.cala-admin .invoice-heading strong { font-size: calc(24px * var(--cala-fs, 1)); line-height: 1.2; overflow-wrap: anywhere; }
+.cala-admin .invoice-heading small { font-size: calc(14px * var(--cala-fs, 1)); }
+.cala-admin .invoice-parties { gap: 24px; padding: 26px 34px; }
+.cala-admin .invoice-parties span,
+.cala-admin .invoice-stay span,
+.cala-admin .invoice-label {
+  margin-bottom: 6px;
+  color: #5a554d;
+  font-size: calc(12px * var(--cala-fs, 1));
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.cala-admin .invoice-parties strong { font-size: calc(17px * var(--cala-fs, 1)); line-height: 1.3; overflow-wrap: anywhere; }
+.cala-admin .invoice-parties p { color: #3e4b48; font-size: calc(15px * var(--cala-fs, 1)); line-height: 1.5; overflow-wrap: break-word; }
+.cala-admin .invoice-stay { gap: 16px; padding: 22px 34px; }
+.cala-admin .invoice-stay strong { font-size: calc(17px * var(--cala-fs, 1)); line-height: 1.3; }
+.cala-admin .invoice-stay small { display: block; margin-top: 2px; color: #3e4b48; font-size: calc(14px * var(--cala-fs, 1)); }
+.cala-admin .invoice-table { font-size: calc(15px * var(--cala-fs, 1)); }
+.cala-admin .invoice-table th {
+  padding: 10px 12px;
+  color: #5a554d;
+  font-size: calc(12px * var(--cala-fs, 1));
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cala-admin .invoice-table td { padding: 14px 12px; vertical-align: top; }
+.cala-admin .invoice-table th:first-child,
+.cala-admin .invoice-table td:first-child { padding-left: 0; }
+.cala-admin .invoice-table th:last-child,
+.cala-admin .invoice-table td:last-child { padding-right: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cala-admin .invoice-table td strong { font-size: calc(15px * var(--cala-fs, 1)); overflow-wrap: anywhere; }
+.cala-admin .invoice-table td small { margin-top: 4px; color: #3e4b48; font-size: calc(14px * var(--cala-fs, 1)); }
+.cala-admin .invoice-table tbody tr:hover { background: transparent; }
+.cala-admin .invoice-table tfoot td { font-size: calc(20px * var(--cala-fs, 1)); }
+.cala-admin .invoice-payments { font-size: calc(15px * var(--cala-fs, 1)); }
+.cala-admin .invoice-payment-list li { padding: 10px 0; }
+.cala-admin .invoice-payment-list li small { color: #3e4b48; font-size: calc(14px * var(--cala-fs, 1)); }
+.cala-admin .invoice-summary > div { padding: 12px 16px; }
+.cala-admin .invoice-summary dt small { color: #3e4b48; font-size: calc(13px * var(--cala-fs, 1)); }
+.cala-admin .invoice-percent { color: #3e4b48; }
+.cala-admin .invoice-balance dt,
+.cala-admin .invoice-balance dd { font-size: calc(18px * var(--cala-fs, 1)); }
+.cala-admin .invoice-info { padding-top: 26px; }
+.cala-admin .invoice-info h3 { font-size: calc(18px * var(--cala-fs, 1)); }
+.cala-admin .invoice-info p { font-size: calc(15px * var(--cala-fs, 1)); }
+.cala-admin .invoice-footer strong { font-size: calc(15px * var(--cala-fs, 1)); }
+.cala-admin .invoice-footer span,
+.cala-admin .invoice-footer small { color: #5a554d; font-size: calc(13px * var(--cala-fs, 1)); }
+@media (max-width: 680px) {
+  .cala-admin .invoice-header { flex-direction: column; gap: 18px; padding: 22px 20px; }
+  .cala-admin .invoice-heading { text-align: left; }
+  .cala-admin .invoice-parties { gap: 18px; padding: 22px 20px; }
+  .cala-admin .invoice-stay { padding: 18px 20px; }
+  /* The concept wraps instead of pushing the price out of view. */
+  .cala-admin .invoice-table-wrap { overflow-x: visible; padding: 20px 20px 8px; }
+  .cala-admin .invoice-table { min-width: 0; }
+  .cala-admin .invoice-table th,
+  .cala-admin .invoice-table td { padding-inline: 8px; }
+  .cala-admin .invoice-footer { flex-direction: column; align-items: flex-start; padding-inline: 20px; }
+}
+/* PDF / paper: the sheet takes the page width, keeps its columns and never splits a block. */
+@media print {
+  /* Paper sizes in points: 10pt is ordinary reading size and a usual stay fits one A4. */
+  .cala-admin .invoice-sheet { font-size: 10.5pt; line-height: 1.4; }
+  .cala-admin .invoice-parties span,
+  .cala-admin .invoice-stay span,
+  .cala-admin .invoice-label,
+  .cala-admin .invoice-table th { margin-bottom: 4px; font-size: 8pt; }
+  .cala-admin .invoice-table th { padding-block: 7px; }
+  .cala-admin .invoice-heading span { font-size: 8pt; }
+  .cala-admin .invoice-heading strong { font-size: 17pt; }
+  .cala-admin .invoice-heading small,
+  .cala-admin .invoice-header > div:first-child > span:last-child { font-size: 9.5pt; }
+  .cala-admin .invoice-parties strong,
+  .cala-admin .invoice-stay strong { font-size: 12pt; }
+  .cala-admin .invoice-parties p,
+  .cala-admin .invoice-stay small,
+  .cala-admin .invoice-table td small,
+  .cala-admin .invoice-payment-list li small,
+  .cala-admin .invoice-summary dt small,
+  .cala-admin .invoice-info p { font-size: 10pt; }
+  .cala-admin .invoice-table,
+  .cala-admin .invoice-table td strong,
+  .cala-admin .invoice-payments { font-size: 10.5pt; }
+  .cala-admin .invoice-table td { padding-block: 9px; }
+  .cala-admin .invoice-table tfoot td { padding-top: 12px; font-size: 14pt; }
+  .cala-admin .invoice-balance dt,
+  .cala-admin .invoice-balance dd { font-size: 12.5pt; }
+  .cala-admin .invoice-summary > div { padding: 8px 12px; }
+  .cala-admin .invoice-info { gap: 10px; }
+  .cala-admin .invoice-info h3 { font-size: 12.5pt; }
+  .cala-admin .invoice-footer strong { font-size: 11pt; }
+  .cala-admin .invoice-footer span,
+  .cala-admin .invoice-footer small { font-size: 9pt; }
+  .cala-admin .invoice-header { flex-direction: row; padding: 16px 24px; }
+  .cala-admin .invoice-heading { text-align: right; }
+  .cala-admin .invoice-parties { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 14px 24px; }
+  .cala-admin .invoice-stay { grid-template-columns: repeat(4, 1fr); padding: 12px 24px; }
+  .cala-admin .invoice-table-wrap { overflow: visible; padding: 10px 24px 4px; }
+  .cala-admin .invoice-table { min-width: 0; }
+  .cala-admin .invoice-payments { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); padding: 6px 24px 4px; }
+  .cala-admin .invoice-summary { grid-column: 2; }
+  .cala-admin .invoice-info { padding: 14px 24px 0; }
+  .cala-admin .invoice-footer { flex-direction: row; align-items: flex-end; padding: 14px 24px 16px; }
+  .cala-admin .invoice-header,
+  .cala-admin .invoice-parties,
+  .cala-admin .invoice-stay,
+  .cala-admin .invoice-info > div,
+  .cala-admin .invoice-footer { break-inside: avoid; }
+  .cala-admin .invoice-table thead { display: table-header-group; }
+}
