@@ -3931,28 +3931,6 @@ html[data-density="compact"] .cala-admin .list-row {
   }
 }
 
-@media print {
-  @page {
-    margin: 12mm;
-    size: A4;
-  }
-  .cala-admin * {
-    visibility: hidden !important;
-  }
-  .cala-admin .invoice-sheet,
-  .cala-admin .invoice-sheet * {
-    visibility: visible !important;
-  }
-  .cala-admin .invoice-sheet {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-}
-
 /* Keep both first-run welcomes inside one desktop viewport. */
 
 @media (min-width: 901px) and (min-height: 760px) {

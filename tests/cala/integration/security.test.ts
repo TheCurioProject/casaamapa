@@ -73,6 +73,21 @@ test("every table has row security and nobody outside the server can write one",
   expect(await list(`select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('v','m') and n.nspname in ('public','pms_private','site')`)).toEqual([]);
 });
 
+test("the mail routes only select columns a signed-in person may read", async () => {
+  const selects = ["invoice-mail", "guest-mail"].flatMap((route) =>
+    [...readFileSync(`app/api/cala/${route}/route.ts`, "utf8").matchAll(/\.from\("(\w+)"\)\s*\.select\("([^"]+)"/g)].flatMap(([, table, columns]) =>
+      columns.replace(/\w+\([^)]*\)/g, "").split(",").map((column) => column.trim()).filter((column) => /^\w+$/.test(column)).map((column) => [table, column]),
+    ),
+  );
+  expect(selects.length).toBeGreaterThan(10);
+  const refused: string[] = [];
+  for (const [table, column] of selects) {
+    const [{ ok }] = await rows<{ ok: boolean }>("select has_column_privilege('authenticated',$1::text,$2::text,'select') ok", [`public.${table}`, column]);
+    if (!ok) refused.push(`${table}.${column}`);
+  }
+  expect(refused).toEqual([]);
+});
+
 test("the functions each role can call are exactly these", async () => {
   const callable = (role: string, schemas: string) =>
     list(`select n.nspname||'.'||p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { calaFetch } from "@/cala/lib/tabs";
 import { CalaLogo } from "@/cala/components/brand/cala-logo";
 import { Icon, Modal } from "@/cala/components/ui/primitives";
@@ -19,6 +19,18 @@ function percentOf(part: number, total: number) {
   if (total <= 0) return "";
   const value = Math.round((part / total) * 1000) / 10;
   return `${Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1)}%`;
+}
+
+/** A long e-mail wraps at the "@", not in the middle of a word. */
+function EmailText({ value }: { value?: string }) {
+  return value
+    ?.split(/(?=@)/)
+    .map((part, index) => (
+      <Fragment key={index}>
+        {index > 0 && <wbr />}
+        {part}
+      </Fragment>
+    ));
 }
 
 /** E-mails the invoice (the Casa Amapa receipt) to `to`. Throws a readable message. */
@@ -154,7 +166,7 @@ export function ReservationInvoice({
           <section>
             <span>{t("Preparado por")}</span>
             <strong>{data.currentUser.name}</strong>
-            <p>{data.currentUser.email}</p>
+            <p><EmailText value={data.currentUser.email} /></p>
           </section>
           <section>
             <span>{t("Facturado a")}</span>
@@ -163,7 +175,7 @@ export function ReservationInvoice({
                 ? `${guest.firstName} ${guest.lastName}`
                 : t("Huésped · acceso restringido")}
             </strong>
-            <p>{guest?.email}</p>
+            <p><EmailText value={guest?.email} /></p>
             <p>{guest?.phone}</p>
           </section>
         </div>

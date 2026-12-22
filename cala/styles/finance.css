@@ -599,6 +599,7 @@
     transform: none !important;
     border: 0 !important;
     box-shadow: none !important;
+    outline: 0 !important;
     background: #fff !important;
     animation: none !important;
   }
@@ -694,19 +695,39 @@
   .cala-admin .invoice-table td { padding-inline: 8px; }
   .cala-admin .invoice-footer { flex-direction: column; align-items: flex-start; padding-inline: 20px; }
 }
+/* The white logo as an image: the panel's CSS mask leaves a hairline in Letter-size PDFs. */
+.cala-admin .invoice-header .cala-isotype {
+  background: url("/cala/assets/brand/cala-isotype-white.svg") center / contain no-repeat;
+  -webkit-mask: none;
+  mask: none;
+}
+/* The panel's theme paints table headers and the "Cantidad" rule centers any second
+   cell, which in the total row is the amount: the sheet keeps its own paper look. */
+.cala-admin .invoice-sheet .invoice-table :is(thead, tbody, tfoot, tr, th, td) { background: transparent; }
+.cala-admin .invoice-sheet .invoice-table th { color: #5a554d; }
+.cala-admin .invoice-sheet .invoice-table tfoot td:last-child { padding-right: 0; text-align: right; }
 /* PDF / paper: the sheet takes the page width, keeps its columns and never splits a block. */
 @media print {
-  /* Paper sizes in points: 10pt is ordinary reading size and a usual stay fits one A4. */
-  .cala-admin .invoice-sheet { font-size: 10.5pt; line-height: 1.4; }
+  /* No fixed paper size: the sheet is fluid and follows the one chosen (Carta, A4…). */
+  @page { margin: 12mm; }
+  /* Paper sizes in points: 11pt reading text, nothing under 9pt; a usual stay fits one page. */
+  .cala-admin .invoice-sheet {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #fff;
+    font-size: 11pt;
+    line-height: 1.4;
+  }
   .cala-admin .invoice-parties span,
   .cala-admin .invoice-stay span,
   .cala-admin .invoice-label,
-  .cala-admin .invoice-table th { margin-bottom: 4px; font-size: 8pt; }
+  .cala-admin .invoice-table th { margin-bottom: 4px; font-size: 9pt; }
   .cala-admin .invoice-table th { padding-block: 7px; }
-  .cala-admin .invoice-heading span { font-size: 8pt; }
+  .cala-admin .invoice-heading span { font-size: 9pt; }
   .cala-admin .invoice-heading strong { font-size: 17pt; }
   .cala-admin .invoice-heading small,
-  .cala-admin .invoice-header > div:first-child > span:last-child { font-size: 9.5pt; }
+  .cala-admin .invoice-header > div:first-child > span:last-child { font-size: 10pt; }
   .cala-admin .invoice-parties strong,
   .cala-admin .invoice-stay strong { font-size: 12pt; }
   .cala-admin .invoice-parties p,
@@ -717,7 +738,7 @@
   .cala-admin .invoice-info p { font-size: 10pt; }
   .cala-admin .invoice-table,
   .cala-admin .invoice-table td strong,
-  .cala-admin .invoice-payments { font-size: 10.5pt; }
+  .cala-admin .invoice-payments { font-size: 11pt; }
   .cala-admin .invoice-table td { padding-block: 9px; }
   .cala-admin .invoice-table tfoot td { padding-top: 12px; font-size: 14pt; }
   .cala-admin .invoice-balance dt,
@@ -744,4 +765,6 @@
   .cala-admin .invoice-info > div,
   .cala-admin .invoice-footer { break-inside: avoid; }
   .cala-admin .invoice-table thead { display: table-header-group; }
+  /* A footer group repeats on every page: the total goes once, after the last charge. */
+  .cala-admin .invoice-table tfoot { display: table-row-group; break-inside: avoid; break-before: avoid; }
 }

@@ -47,6 +47,16 @@ type PaymentRow = {
   received_at: string;
 };
 
+type Answer = { data: unknown; error: { code?: string } | null };
+/** A failed read is reported as such: ignoring it passes for "doesn't exist" or a wrong total. */
+function read<T>(step: string, { data, error }: Answer): T {
+  if (error) {
+    console.error(JSON.stringify({ code: "INVOICE_READ_FAILED", step, kind: error.code ?? "unknown" }));
+    throw new DomainError("READ_FAILED", "No pudimos leer los datos de la reserva. Inténtalo de nuevo.", 502);
+  }
+  return data as T;
+}
+
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
@@ -69,18 +79,20 @@ export async function POST(request: Request) {
     );
     const db = untyped(access.client);
 
-    const { data: r } = await db
-      .from("reservations")
-      .select("id,guest_id,arrival_date,departure_date,adults,children,total_minor,confirmation_code")
-      .eq("id", cmd.reservationId)
-      .eq("property_id", cmd.propertyId)
-      .maybeSingle();
-    invariant(Boolean(r), "NOT_FOUND", "La reserva ya no existe.", 404);
-    const reservation = r as ReservationRow;
+    // `total_minor` can't be selected from the table (read_hardening migration):
+    // the function returns it to whoever may read finances.
+    const reservation = read<ReservationRow[] | null>(
+      "reservation",
+      await db.rpc("pms_reservations", { org: access.organizationId, prop: cmd.propertyId }),
+    )?.find((row) => row.id === cmd.reservationId);
+    invariant(reservation, "NOT_FOUND", "La reserva ya no existe.", 404);
 
-    const { data: folio } = await db.from("folios").select("id").eq("reservation_id", reservation.id).maybeSingle();
-    const folioId = (folio as { id?: string } | null)?.id ?? "00000000-0000-0000-0000-000000000000";
-    const [{ data: g }, { data: u }, { data: items }, { data: paid }] = await Promise.all([
+    const folio = read<{ id: string } | null>(
+      "folio",
+      await db.from("folios").select("id").eq("reservation_id", reservation.id).maybeSingle(),
+    );
+    const folioId = folio?.id ?? "00000000-0000-0000-0000-000000000000";
+    const [g, u, items, paid] = await Promise.all([
       db.from("guests").select("first_name,last_name").eq("id", reservation.guest_id).maybeSingle(),
       db
         .from("reservation_units")
@@ -95,15 +107,15 @@ export async function POST(request: Request) {
         .select("id,amount_minor,status,concept,method_type,provider,received_at")
         .eq("reservation_id", reservation.id),
     ]);
-    const guest = g as { first_name: string; last_name: string } | null;
-    const unitName = (u as { units?: { name?: string } } | null)?.units?.name ?? "Casa Amapa";
+    const guest = read<{ first_name: string; last_name: string } | null>("guest", g);
+    const unitName = read<{ units?: { name?: string } } | null>("unit", u)?.units?.name ?? "Casa Amapa";
 
     // Same total the panel's invoice shows: the folio, else the reservation.
-    const lines = (items ?? []) as { total_minor: number }[];
+    const lines = read<{ total_minor: number }[] | null>("items", items) ?? [];
     const totalMinor = lines.length
       ? lines.reduce((sum, i) => sum + Number(i.total_minor), 0)
       : Number(reservation.total_minor);
-    const payments = ((paid ?? []) as PaymentRow[]).map(
+    const payments = (read<PaymentRow[] | null>("payments", paid) ?? []).map(
       (p): Payment => ({
         id: p.id,
         propertyId: cmd.propertyId,
@@ -129,7 +141,7 @@ export async function POST(request: Request) {
       guests: reservation.adults + reservation.children,
       isManual: true,
       totalPrice: totalMinor / 100,
-      depositPercentage: totalMinor > 0 ? Math.round((paidMinor / totalMinor) * 100) : 100,
+      depositPercentage: totalMinor > 0 ? Math.round((paidMinor / totalMinor) * 1000) / 10 : 100,
       paymentAmountCents: paidMinor,
       amountPaidCents: paidMinor,
       paymentBrand: null,
