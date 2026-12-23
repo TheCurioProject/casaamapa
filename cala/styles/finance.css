@@ -603,6 +603,8 @@
     background: #fff !important;
     animation: none !important;
   }
+  /* An open dialog is always out of flow, so width:auto shrinks it to its text. */
+  .cala-admin dialog:has(.invoice-sheet) { width: 100% !important; }
   .cala-admin dialog:has(.invoice-sheet)::backdrop { display: none; }
   .cala-admin .invoice-sheet {
     position: static !important;
