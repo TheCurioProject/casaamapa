@@ -1,5 +1,8 @@
+import { get } from "node:https";
+import { rootCertificates } from "node:tls";
 import { checkSchoolYear, type SchoolYear } from "@/cala/domain/calendar/school-year";
 import { addDays } from "@/cala/domain/shared/dates";
+import { SEP_INTERMEDIATE } from "./sep-certificate";
 import { serviceRpc } from "./service-rpc";
 
 /**
@@ -53,14 +56,34 @@ export function readOfficial(html: string, cycle: number): SchoolYear | null {
   return checkSchoolYear({ cycle, start, end, winter, easter, off: days.filter((d) => d > start && d < end && !weekend(d) && closed(d) && !resting(d)) });
 }
 
-async function page(url: string) {
-  const response = await fetch(url, {
-    headers: { "user-agent": "CALA-knowledge/1.0 (+https://www.casaamapa.com)", accept: "text/html" },
-    signal: AbortSignal.timeout(8_000),
-    redirect: "follow",
+/** Reads a page of the SEP. Never follows it anywhere else. */
+function page(url: string) {
+  return new Promise<string>((resolve, reject) => {
+    const request = get(
+      url,
+      {
+        ca: [...rootCertificates, SEP_INTERMEDIATE],
+        headers: { "user-agent": "CALA-knowledge/1.0 (+https://www.casaamapa.com)", accept: "text/html" },
+        signal: AbortSignal.timeout(8_000),
+      },
+      (response) => {
+        if (response.statusCode !== 200) {
+          response.resume();
+          reject(new Error(`HTTP ${response.statusCode}`));
+          return;
+        }
+        let text = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk: string) => {
+          text += chunk;
+          if (text.length > 400_000) request.destroy(new Error("página demasiado grande"));
+        });
+        response.on("end", () => resolve(text));
+        response.on("error", reject);
+      },
+    );
+    request.on("error", reject);
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.text()).slice(0, 400_000);
 }
 
 type Due = { cycle: number; known: boolean; attempts: number } | null;
