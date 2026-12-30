@@ -5,6 +5,7 @@ import { monthStart } from "@/cala/domain/calendar/layout";
 import { addDays } from "@/cala/domain/shared/dates";
 import type { CSSProperties } from "react";
 import type { InventoryBlock } from "@/cala/domain/model";
+import { seasonOn, seasonsBetween } from "@/cala/domain/calendar/seasons";
 import { importedChannel, type CalendarStay } from "@/cala/domain/calendar/stays";
 import { providerForSource } from "@/cala/domain/messaging/ota";
 import { otaGuides, type ConnectorProvider } from "@/cala/features/integrations/connectors";
@@ -73,6 +74,17 @@ export function haptic(pattern: number | number[] = 12) {
   } catch {
     /* unsupported */
   }
+}
+
+/** Class and tooltip of a high-season night ("" and undefined the rest of the year). */
+export function seasonMark(day: string, country: string | undefined, t: Translate) {
+  const season = seasonOn(day, country);
+  return season ? { className: " is-season", label: t("Temporada alta: {season}", { season: t(season.name) }) } : { className: "", label: undefined };
+}
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+/** Names of the seasons in view, for the legend under a calendar. */
+export function seasonLegend(start: string, end: string, country: string | undefined, t: Translate) {
+  return [...new Set(seasonsBetween(start, end, country).map((s) => t(s.name)))].join(" · ");
 }
 
 const coarse = "(pointer: coarse)";

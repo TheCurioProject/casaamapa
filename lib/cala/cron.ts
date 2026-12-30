@@ -5,6 +5,7 @@ import { deliverReplies } from "./connectors/smtp";
 import { deliverGuestMail } from "./guest-mail";
 import { deliverPush } from "./push";
 import { purgeReservationTrash } from "./reservation-trash";
+import { searchSeasons } from "./seasons";
 import { serviceRpc } from "./service-rpc";
 
 /**
@@ -39,6 +40,8 @@ export async function mailCron(request: Request) {
     await serviceRpc("pms_service_housekeeping").catch((e) => console.error("[Cron] housekeeping", String(e)));
     // Deleted accounts whose files or sign-in could not be removed at once.
     await runAccountPurges(4).catch((e) => console.error("[Cron] account purges", String(e)));
+    // Once a year, from September 1: the official dates of next year's high season.
+    if (new Date().getUTCMinutes() < 15) await searchSeasons().catch((e) => console.error("[Cron] seasons", String(e)));
   }
   return Response.json({ guestMail, push, trash });
 }

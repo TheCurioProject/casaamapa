@@ -284,6 +284,8 @@ export const guide: GuideTopic[] = [
       summary: "Un calendario mensual con el precio de cada noche por alojamiento, como en Smoobu.",
       steps: [
         "Pulsa un precio para cambiar esa noche: Enter guarda, Esc cancela, Tab pasa al día siguiente.",
+        "«Precio por lote» sube, baja o fija el precio de muchas noches y alojamientos a la vez: elige fechas, días de la semana y el cambio, y revisa cómo quedarán antes de aplicar.",
+        "Los días en amarillo claro son temporada alta: Navidad, Semana Santa, verano y puentes.",
         "Pulsa el nombre de un alojamiento para aplicar reglas a un rango: precio, estancia mínima/máxima, cerrar venta, llegadas o salidas.",
         "En «Ajustes del alojamiento» cambias tarifa base y capacidad.",
         "Las marcas en cada día indican cerrado, sin llegadas, sin salidas o estancia mínima.",
@@ -295,11 +297,42 @@ export const guide: GuideTopic[] = [
       summary: "A monthly calendar with each night's price per accommodation, like Smoobu.",
       steps: [
         "Tap a price to change that night: Enter saves, Esc cancels, Tab moves to the next day.",
+        "«Bulk prices» raises, lowers or sets the price of many nights and accommodations at once: choose dates, weekdays and the change, and check the new prices before applying.",
+        "Days in light yellow are high season: Christmas, Holy Week, summer and long weekends.",
         "Tap an accommodation's name to apply rules to a range: price, min/max stay, close sales, arrivals or departures.",
         "«Accommodation settings» changes base rate and capacity.",
         "Marks on each day show closed, no arrivals, no departures or minimum stay.",
       ],
       tip: "These are the same prices the booking website uses.",
+    },
+  },
+  {
+    path: "precios",
+    group: "management",
+    icon: "trend-up",
+    es: {
+      title: "Precios inteligentes",
+      summary: "Sugerencias de precio con sus razones, pronóstico de ocupación y comparación con el año pasado.",
+      steps: [
+        "«Sugerencias» muestra qué noches conviene subir o bajar, con «Por qué» en cada una.",
+        "«Próximas temporadas altas» reúne Navidad, Semana Santa, verano y puentes: toca una para elegir sus subidas.",
+        "Elige las noches que quieras y pulsa «Aplicar precios»: nada cambia sin tu aprobación.",
+        "En «Límites de precio» fija mínimo, máximo, cambio máximo, redondeo y estilo por tipo de habitación.",
+        "«Pronóstico» proyecta las próximas 13 semanas y «Año contra año» compara cada mes y tu ritmo de reservas.",
+      ],
+      tip: "Solo cambia el precio de cada noche: estancia mínima, cierres y demás restricciones se quedan como están.",
+    },
+    en: {
+      title: "Smart pricing",
+      summary: "Price suggestions with their reasons, an occupancy forecast and a comparison with last year.",
+      steps: [
+        "«Suggestions» shows which nights to raise or lower, with «Why» on each one.",
+        "«Upcoming high seasons» gathers Christmas, Holy Week, summer and long weekends: tap one to choose its raises.",
+        "Choose the nights you want and press «Apply prices»: nothing changes without your approval.",
+        "Under «Price limits» set the minimum, maximum, largest change, rounding and style per room type.",
+        "«Forecast» projects the next 13 weeks and «Year over year» compares each month and your booking pace.",
+      ],
+      tip: "Only each night's price changes: minimum stay, closures and other restrictions stay as they are.",
     },
   },
   {

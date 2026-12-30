@@ -14,6 +14,7 @@ const actions: Record<string, string> = {
   "block.create": "Fechas bloqueadas",
   "block.release": "Fechas liberadas",
   "rates.bulk": "Tarifas actualizadas",
+  "rates.batch": "Precios cambiados por lote",
   "message.save": "Mensaje o nota guardado",
   "workspace.preferences.save": "Preferencias actualizadas",
 };

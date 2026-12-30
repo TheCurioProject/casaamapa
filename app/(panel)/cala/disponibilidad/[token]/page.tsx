@@ -1,5 +1,6 @@
 import "@fontsource-variable/instrument-sans";
 import "@/cala/styles/cala.css";
+import "@/cala/styles/amapa.css";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";

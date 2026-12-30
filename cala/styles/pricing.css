@@ -1,0 +1,625 @@
+/* Precios inteligentes (panel). Phone first; tablet ≥720px, desktop ≥1024px. */
+.cala-admin .pricing {
+  display: grid;
+  gap: 16px;
+}
+.cala-admin .pricing-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.cala-admin .pricing-filters .field {
+  margin: 0;
+}
+/* Same look in Safari as in Chrome (Safari on a Mac draws its own native select). */
+.cala-admin .pricing select {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
+  padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 19px) 50%, calc(100% - 14px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.cala-admin .segmented-control.pricing-tabs {
+  display: flex;
+  width: 100%;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cala-admin .pricing-tabs::-webkit-scrollbar {
+  display: none;
+}
+.cala-admin .pricing-tabs button {
+  flex: 1 0 auto;
+  padding-inline: 14px;
+}
+.cala-admin .pricing-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* Chips */
+.cala-admin .pricing-chip,
+.cala-admin .pricing-delta,
+.cala-admin .pricing-confidence {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cala-admin .pricing-chip.up,
+.cala-admin .pricing-delta.up,
+.cala-admin .pricing-confidence.high {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.cala-admin .pricing-chip.down,
+.cala-admin .pricing-delta.down {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.cala-admin .pricing-confidence.medium {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.cala-admin .pricing-delta {
+  padding: 0 6px;
+  font-size: 0.72rem;
+}
+
+/* Suggestions */
+.cala-admin .pricing-suggest {
+  display: grid;
+  gap: 12px;
+  container: pricing / inline-size;
+}
+.cala-admin .pricing-summary {
+  display: grid;
+  gap: 8px;
+}
+.cala-admin .pricing-summary p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.cala-admin .pricing-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cala-admin .pricing-quick .button {
+  min-height: 40px;
+}
+.cala-admin .pricing-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cala-admin .pricing-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: border-color 0.15s var(--motion-ease, ease), box-shadow 0.15s var(--motion-ease, ease);
+}
+.cala-admin .pricing-card.picked {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 1px var(--accent-border);
+}
+.cala-admin .pricing-card-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "check date price"
+    "check fill price";
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 14px 8px;
+  cursor: pointer;
+}
+.cala-admin .pricing-card-main > input {
+  grid-area: check;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.cala-admin .pricing-date {
+  grid-area: date;
+  display: grid;
+  min-width: 0;
+}
+.cala-admin .pricing-date strong::first-letter {
+  text-transform: uppercase;
+}
+.cala-admin .pricing-date small,
+.cala-admin .pricing-fill small {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cala-admin .pricing-fill {
+  grid-area: fill;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cala-admin .pricing-bar {
+  flex: 0 0 64px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--subtle);
+  overflow: hidden;
+}
+.cala-admin .pricing-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.cala-admin .pricing-price {
+  grid-area: price;
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.cala-admin .pricing-price s {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.cala-admin .pricing-price strong {
+  font-size: 1.05rem;
+}
+.cala-admin .pricing-why {
+  border-top: 1px solid var(--border);
+  padding: 0 14px;
+}
+.cala-admin .pricing-why summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cala-admin .pricing-why summary {
+  list-style: none;
+}
+.cala-admin .pricing-why summary::-webkit-details-marker {
+  display: none;
+}
+.cala-admin .pricing-why ul {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* Apply: always reachable on a phone, above the bottom navigation. */
+.cala-admin .pricing-applybar {
+  position: sticky;
+  bottom: calc(var(--m-nav-height, 64px) + env(safe-area-inset-bottom, 0px) + 8px);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+.cala-admin .pricing-applybar span {
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.cala-admin .pricing-applybar.show span {
+  color: var(--text);
+  font-weight: 600;
+}
+.cala-admin .pricing-applybar .button {
+  flex: none;
+  min-height: 44px;
+}
+
+@container pricing (min-width: 620px) {
+  .cala-admin .pricing-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    align-items: stretch;
+  }
+  .cala-admin .pricing-card-main {
+    grid-template-columns: auto minmax(120px, 1fr) minmax(140px, 1fr) auto;
+    grid-template-areas: "check date fill price";
+    padding-block: 12px;
+  }
+  .cala-admin .pricing-price {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .cala-admin .pricing-why {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+    padding: 0 12px;
+  }
+  .cala-admin .pricing-why summary {
+    min-height: 100%;
+  }
+  .cala-admin .pricing-why[open] {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+  .cala-admin .pricing-why[open] summary {
+    min-height: 40px;
+  }
+}
+
+/* Indicators */
+.cala-admin .pricing-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.cala-admin .pricing-kpis > div {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.cala-admin .pricing-kpis small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.cala-admin .pricing-kpis strong {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+}
+.cala-admin .pricing-kpis span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* Forecast */
+.cala-admin .pricing-forecast,
+.cala-admin .pricing-yoy {
+  display: grid;
+  gap: 12px;
+}
+.cala-admin .pricing-weeks {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 6px 14px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.cala-admin .pricing-weeks li {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  min-height: 48px;
+  border-bottom: 1px solid var(--border);
+}
+.cala-admin .pricing-weeks li:last-child {
+  border-bottom: 0;
+}
+.cala-admin .pricing-week-label {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.cala-admin .pricing-week-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--subtle);
+  overflow: hidden;
+}
+.cala-admin .pricing-week-bar .sold,
+.cala-admin .pricing-legend .sold {
+  background: var(--accent);
+}
+.cala-admin .pricing-week-bar .more,
+.cala-admin .pricing-legend .more {
+  background: repeating-linear-gradient(135deg, var(--accent-soft) 0 4px, var(--accent-border) 4px 6px);
+}
+.cala-admin .pricing-week-values {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+.cala-admin .pricing-week-values small,
+.cala-admin .pricing-week-money {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.cala-admin .pricing-week-money {
+  grid-column: 2 / -1;
+  justify-self: end;
+  margin-top: -6px;
+  padding-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.cala-admin .pricing-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.cala-admin .pricing-legend span {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 3px;
+}
+.cala-admin .pricing-legend span + span,
+.cala-admin .pricing-legend .more {
+  margin-left: 10px;
+}
+
+/* Year over year: cards on a phone, a table from tablet up. */
+.cala-admin .pricing-yoy .pricing-filters {
+  max-width: 220px;
+}
+.cala-admin .pricing-table {
+  display: grid;
+  gap: 8px;
+}
+.cala-admin .pricing-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.cala-admin .pricing-row.head {
+  display: none;
+}
+.cala-admin .pricing-row > span {
+  display: grid;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+.cala-admin .pricing-row > span[data-label]::before {
+  content: attr(data-label);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.cala-admin .pricing-row small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.cala-admin .pricing-month {
+  grid-column: 1 / -1;
+  display: flex !important;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.cala-admin .pricing-month small {
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* Limits form */
+.cala-admin .pricing-hint {
+  margin: 0 0 8px;
+}
+.cala-admin .pricing-styles {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cala-admin .pricing-styles legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.cala-admin .pricing-styles label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.cala-admin .pricing-styles label.active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.cala-admin .pricing-styles input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.cala-admin .pricing-styles span {
+  display: grid;
+}
+.cala-admin .pricing-styles small {
+  color: var(--muted);
+}
+
+/* Tablet */
+@media (min-width: 720px) {
+  .cala-admin .pricing-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .cala-admin .pricing-applybar {
+    bottom: 12px;
+  }
+  .cala-admin .pricing-filters {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 240px));
+  }
+  .cala-admin .pricing-tabs {
+    width: min(520px, 100%);
+  }
+  .cala-admin .pricing-weeks li {
+    grid-template-columns: 130px minmax(0, 1fr) 90px 120px;
+  }
+  .cala-admin .pricing-week-money {
+    grid-column: auto;
+    margin: 0;
+    padding: 0;
+  }
+  .cala-admin .pricing-table {
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .cala-admin .pricing-row,
+  .cala-admin .pricing-row.head {
+    display: grid;
+    grid-template-columns: 1.1fr repeat(var(--pricing-cols, 4), minmax(0, 1fr));
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    align-items: center;
+  }
+  .cala-admin .pricing-row:last-child {
+    border-bottom: 0;
+  }
+  .cala-admin .pricing-row.head {
+    background: var(--table-head, var(--subtle));
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 650;
+  }
+  .cala-admin .pricing-row > span[data-label]::before {
+    content: none;
+  }
+  .cala-admin .pricing-month {
+    grid-column: auto;
+    flex-direction: column;
+    gap: 0;
+  }
+  .cala-admin .pricing-row.future {
+    background: color-mix(in srgb, var(--accent-soft) 35%, transparent);
+  }
+}
+
+@media (min-width: 1024px) {
+  .cala-admin .pricing {
+    gap: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cala-admin .pricing-card {
+    transition: none;
+  }
+}
+/* Loading placeholder of Precios inteligentes (the standalone takes it from booking-admin.css). */
+.cala-admin .booking-admin-skel {
+  height: 220px;
+  border-radius: 18px;
+  background: linear-gradient(90deg, var(--subtle), var(--surface), var(--subtle));
+  background-size: 200% 100%;
+  animation: pricing-skel 1.4s var(--motion-ease, ease) infinite;
+}
+@keyframes pricing-skel {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cala-admin .booking-admin-skel {
+    animation: none;
+  }
+}
+
+/* High season: the same light yellow as the calendars. */
+.cala-admin .pricing-card.is-season {
+  background-image: linear-gradient(var(--season), var(--season));
+}
+.cala-admin .pricing-date .pricing-season {
+  color: var(--text);
+  font-weight: 600;
+}
+.cala-admin .pricing-suggest {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cala-admin .pricing-seasons {
+  min-width: 0;
+}
+.cala-admin .pricing-seasons ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(210px, 1fr);
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 2px;
+  overflow-x: auto;
+  list-style: none;
+}
+.cala-admin .pricing-seasons li > * {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--season-line);
+  border-radius: 14px;
+  background: linear-gradient(var(--season), var(--season)), var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.cala-admin .pricing-seasons button {
+  cursor: pointer;
+}
+.cala-admin .pricing-seasons button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.cala-admin .pricing-seasons span,
+.cala-admin .pricing-seasons small {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.cala-admin .pricing-seasons button small {
+  color: var(--accent);
+  font-weight: 650;
+}

@@ -19,6 +19,7 @@ import {
 } from "@/cala/infrastructure/workspace/store";
 import { calaFetch, identify, openTabLink, turn } from "@/cala/lib/tabs";
 import { pollDelay } from "@/cala/lib/polling";
+import { recallSchoolYears, refreshSchoolYears } from "@/cala/lib/school-years";
 import { dropAlerts } from "@/cala/lib/push-device";
 import { announceSignOut } from "@/cala/lib/session-mark";
 export type SyncStatus = "synced" | "refreshing" | "offline" | "error";
@@ -197,7 +198,10 @@ export function WorkspaceProvider({
   // When this tab last heard from the server, by itself or through another tab.
   const heard = useRef(0);
   const link = useRef<ReturnType<typeof openTabLink<SyncResponse, StoreState>> | null>(null);
-  const [data, setData] = useState(initial),
+  const [data, setData] = useState(() => {
+      recallSchoolYears();
+      return initial;
+    }),
     [busy, setBusy] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("synced"),
     [syncError, setSyncError] = useState("");
@@ -283,6 +287,14 @@ export function WorkspaceProvider({
     if (reading.current) await reading.current.catch(() => {});
     return read();
   }, [read]);
+  // Once the panel is up: the official school holidays, once a week.
+  useEffect(() => {
+    const timer = setTimeout(
+      () => void refreshSchoolYears().then((changed) => changed && setData((current) => ({ ...current }))),
+      3000,
+    );
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => {
     if (!toast || toast.kind === "error") return;
     const timer = setTimeout(() => setToast(null), 5000);

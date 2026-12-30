@@ -29,8 +29,11 @@ import { MultiCalendar } from "@/cala/features/reservations/multi-calendar";
 import { SingleCalendar } from "@/cala/features/reservations/single-calendar";
 import {
   monthLabel,
+  seasonMark,
   useCalendarLayout,
 } from "@/cala/features/reservations/calendar-shared";
+import { SeasonLegend } from "@/cala/features/reservations/season-legend";
+import { useI18n } from "@/cala/lib/i18n";
 import { addDays, overlaps } from "@/cala/domain/shared/dates";
 import type { Reservation } from "@/cala/domain/model";
 import { shortDate, statusLabels } from "@/cala/lib/format";
@@ -41,6 +44,8 @@ const movable = (r: Reservation) =>
 export function MobileCalendar() {
   const fieldId = useId();
   const { data, can } = useWorkspace();
+  const { t } = useI18n();
+  const country = data.properties.find((p) => p.id === data.currentPropertyId)?.country;
   const preferences = workspacePreferences(
     data.workspacePreferences?.find(
       (p) =>
@@ -309,8 +314,9 @@ export function MobileCalendar() {
               (day) => (
                 <button
                   key={day}
-                  className={day === date ? "active" : ""}
+                  className={`${day === date ? "active" : ""}${seasonMark(day, country, t).className}`}
                   aria-pressed={day === date}
+                  title={seasonMark(day, country, t).label}
                   onClick={() => setDate(day)}
                 >
                   <small>
@@ -349,9 +355,9 @@ export function MobileCalendar() {
               return (
                 <button
                   key={day}
-                  className={`${day.slice(0, 7) !== anchor.slice(0, 7) ? "outside" : ""} ${day === date ? "selected" : ""} ${day === data.today ? "today" : ""}`}
+                  className={`${seasonMark(day, country, t).className} ${day.slice(0, 7) !== anchor.slice(0, 7) ? "outside" : ""} ${day === date ? "selected" : ""} ${day === data.today ? "today" : ""}`}
                   aria-pressed={day === date}
-                  aria-label={`${day}, ${count} estancias`}
+                  aria-label={`${day}, ${count} estancias${seasonMark(day, country, t).label ? ` · ${seasonMark(day, country, t).label}` : ""}`}
                   onClick={() => setDate(day)}
                 >
                   <strong>{day.slice(8)}</strong>
@@ -360,6 +366,7 @@ export function MobileCalendar() {
               );
             })}
           </div>
+          <SeasonLegend start={`${anchor.slice(0, 7)}-01`} end={shiftMonth(`${anchor.slice(0, 7)}-01`, 1)} country={country} />
           <h2 className="m-section-label">Estancias del {shortDate(date)}</h2>
           <div className="m-stay-list">{agenda.map(card)}</div>
           {!agenda.length && (

@@ -1,0 +1,168 @@
+/* ============================================================
+   Amapa · dark rose theme: plum ink #42242c, wine #603943, rose and cream.
+   Everything the theme needs is in this file, loaded last: its tokens and
+   the few places that paint fixed colors for the light themes. The same
+   file works in every CALA; rules for a screen that is not there do nothing.
+   Text on every surface of the theme keeps at least 4.5:1 of contrast.
+   ============================================================ */
+
+/* ---------- 1. Tokens ---------- */
+html[data-theme="amapa"] .cala-admin {
+  color-scheme: dark;
+  --bg: #603943;
+  --surface: #6b444e;
+  --sidebar: #42242c;
+  --text: #fbeef1;
+  --muted: #e6d0d6;
+  --accent: #f2ccd5;
+  --accent-hover: #fbe3e9;
+  --on-accent: #42242c;
+  --logo-color: #fcf3f6;
+  --logo-inverse: #fcf3f6;
+  --accent-soft: #7a4a58;
+  --accent-border: #b57b8c;
+  --border: #865c68;
+  --subtle: #704d56;
+  --avatar: #7f485a;
+  --table-head: #593440;
+  --focus: #fbe3e9;
+  --success: #c4e4d0;
+  --success-bg: #3f4c44;
+  --warning: #f8d6b3;
+  --warning-bg: #5f4034;
+  --warning-border: #a3775f;
+  --error: #ffc6d1;
+  --error-bg: #6e2f3e;
+  --error-border: #d9607f;
+  --info: #f7dde4;
+  --info-bg: #6f4552;
+  --shadow-lift: 0 20px 60px #1a0b0f52;
+  --shadow-soft: 0 8px 30px #1a0b0f33;
+  /* Clay is too dark on wine: charts and dots take the theme's coral. */
+  --cala-clay: #f5ad92;
+  /* High season */
+  --season: color-mix(in srgb, #ffd65c 10%, transparent);
+  --season-line: color-mix(in srgb, #ffd65c 65%, transparent);
+  /* "Pregúntale a CALA" and Salud de IA */
+  --ai-deep: #42242c;
+  --ai-sea: #a4566d;
+  --ai-foam: #f1c3cf;
+  --ai-sand: #f8d6b3;
+  --ai-clay: #e08a6d;
+  --ai-well: #42242c;
+  --ai-bar: #d9859c;
+  --ai-well-text: #e6d0d6;
+}
+
+/* ---------- 2. Fields and controls ---------- */
+html[data-theme="amapa"] .cala-admin :is(input, textarea):where(:not(.site-module *))::placeholder {
+  color: #e0c8ce;
+}
+/* The error color is light here: white on it cannot be read. */
+html[data-theme="amapa"] .cala-admin :is(.button.danger, .m-trash-badge) {
+  color: #42121f;
+}
+html[data-theme="amapa"] .cala-admin :is(.cancel-reasons, .support-kinds) label:has(input:checked) {
+  color: var(--text);
+}
+html[data-theme="amapa"] .cala-admin .lodging-selector-card {
+  border-color: var(--border);
+}
+html[data-theme="amapa"] .cala-admin .lodging-selector-card.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+html[data-theme="amapa"] .cala-admin .lodging-selector-card :is(span, small) {
+  color: var(--muted);
+}
+html[data-theme="amapa"] .cala-admin :is(.dialog, .ai-sheet, .cala-bell-backdrop)::backdrop {
+  background: #2a1219b3;
+}
+html[data-theme="amapa"] .cala-admin .cala-bell-backdrop {
+  background: #2a121980;
+}
+
+/* The chosen segment: the surface alone barely shows on this background. */
+html[data-theme="amapa"] .cala-admin :is(.segmented-control button.active, .segmented button.active, .m-segmented button.active, .pm-segments button.active, .language-toggle-thumb) {
+  background: #8a5565;
+}
+/* The eye of a password field brings its own inline color. */
+html[data-theme="amapa"] .cala-admin span:has(> input) > button[aria-pressed] {
+  color: var(--accent) !important;
+}
+
+/* ---------- 3. Sign-in ----------
+   It paints CALA's brand colors directly (teal story, shell form). */
+html[data-theme="amapa"] .cala-admin :is(.welcome-auth, .login) {
+  background: var(--bg);
+}
+html[data-theme="amapa"] .cala-admin .auth-story {
+  color: #fcf3f6;
+  background:
+    linear-gradient(180deg, #42242cee, #36171ff5),
+    url("/cala/assets/brand/flow-lines.svg") center / cover;
+}
+html[data-theme="amapa"] .cala-admin .auth-story::after {
+  border-color: #d98ba040;
+}
+html[data-theme="amapa"] .cala-admin .auth-story-top {
+  color: #fcf3f6;
+}
+html[data-theme="amapa"] .cala-admin :is(.auth-story-tagline, .auth-story-copy .eyebrow, .auth-brand-note p span) {
+  color: #e6b3c0;
+}
+html[data-theme="amapa"] .cala-admin .auth-story-copy > p:last-child {
+  color: #f1d0d9;
+}
+html[data-theme="amapa"] .cala-admin .auth-brand-note {
+  border-color: #fcf3f624;
+  background: #fcf3f60f;
+}
+html[data-theme="amapa"] .cala-admin .auth-panel {
+  background:
+    radial-gradient(circle at 90% 5%, #d98ba033, transparent 28%),
+    var(--bg);
+}
+html[data-theme="amapa"] .cala-admin .auth-form-card h2 {
+  color: var(--text);
+}
+html[data-theme="amapa"] .cala-admin :is(.auth-form-card > p, .auth-legal) {
+  color: var(--muted);
+}
+html[data-theme="amapa"] .cala-admin .auth-form-card input {
+  border-color: var(--accent-border);
+  background: var(--surface);
+  color: var(--text);
+}
+html[data-theme="amapa"] .cala-admin :is(.auth-step, .auth-switch button) {
+  color: var(--accent);
+}
+html[data-theme="amapa"] .cala-admin .auth-locale-picker {
+  color: var(--text);
+}
+html[data-theme="amapa"] .cala-admin .auth-locale-picker select {
+  border-color: var(--accent-border);
+  background-color: var(--surface);
+  color: var(--text);
+}
+html[data-theme="amapa"] .cala-admin .login-story {
+  background: var(--sidebar);
+}
+html[data-theme="amapa"] .cala-admin :is(.login-story, .login-story .brand) {
+  color: #fcf3f6;
+}
+html[data-theme="amapa"] .cala-admin :is(.login-story .eyebrow, .login-story p) {
+  color: #f1d0d9;
+}
+html[data-theme="amapa"] .cala-admin .login-line {
+  background: #d98ba0;
+}
+
+/* ---------- 4. Choosing a theme ----------
+   Five themes: the grid wraps instead of squeezing them into four columns. */
+@media (min-width: 768px) {
+  .cala-admin .theme-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}

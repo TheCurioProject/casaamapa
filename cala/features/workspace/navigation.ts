@@ -55,6 +55,13 @@ export const navigation: {
     permission: "rates.write",
   },
   {
+    path: "precios",
+    label: "Precios inteligentes",
+    icon: "trend-up",
+    group: "GESTIÓN",
+    permission: "rates.write",
+  },
+  {
     path: "canales",
     label: "Canales",
     icon: "channels",

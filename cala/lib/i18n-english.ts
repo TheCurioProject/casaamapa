@@ -8,6 +8,8 @@ import { catalog7 } from "@/cala/lib/i18n-catalog-7";
 import { catalog8 } from "@/cala/lib/i18n-catalog-8";
 import { catalog9 } from "@/cala/lib/i18n-catalog-9";
 import { catalog10 } from "@/cala/lib/i18n-catalog-10";
+import { catalog11 } from "@/cala/lib/i18n-catalog-11";
+import { catalog13 } from "@/cala/lib/i18n-catalog-13";
 import { advisorEnglish } from "@/cala/domain/analytics/advisor";
 
 export const englishCatalog: Record<string, string> = {
@@ -21,5 +23,7 @@ export const englishCatalog: Record<string, string> = {
   ...catalog8,
   ...catalog9,
   ...catalog10,
+  ...catalog11,
+  ...catalog13,
   ...advisorEnglish,
 };

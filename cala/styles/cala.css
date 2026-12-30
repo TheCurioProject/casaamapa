@@ -119,40 +119,6 @@ html[data-theme="pacific"] .cala-admin {
   --info-bg: #1f5553;
 }
 
-/* Amapa: the colors of the Casa Amapa admin panel (ink #42242c, ink-2 #603943, sand, rose, coral). */
-html[data-theme="amapa"] .cala-admin {
-  color-scheme: dark;
-  --bg: #603943;
-  --surface: #6b444e;
-  --sidebar: #42242c;
-  --text: #f8e8ec;
-  --muted: #d9bdc4;
-  --accent: #e6b3c0;
-  --accent-hover: #f1d0d9;
-  --on-accent: #42242c;
-  --logo-color: #fcf3f6;
-  --logo-inverse: #fcf3f6;
-  --accent-soft: #7a4a58;
-  --accent-border: #a86c7e;
-  --border: #7d5560;
-  --subtle: #704d56;
-  --avatar: #d98ba0;
-  --table-head: #593440;
-  --focus: #f1d0d9;
-  --success: #b8dcc6;
-  --success-bg: #3f4c44;
-  --warning: #f2c69b;
-  --warning-bg: #5f4034;
-  --warning-border: #8c6550;
-  --error: #f4a7b9;
-  --error-bg: #6e3442;
-  --error-border: #d0496c;
-  --info: #f1d0d9;
-  --info-bg: #6f4552;
-  --shadow-lift: 0 20px 60px #1a0b0f52;
-  --shadow-soft: 0 8px 30px #1a0b0f33;
-}
-
 .cala-admin * {
   box-sizing: border-box;
   scrollbar-color: color-mix(in srgb, var(--accent) 72%, var(--border))

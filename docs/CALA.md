@@ -21,7 +21,15 @@ disponibilidad, y cada pago con Stripe crea o confirma una reserva en CALA.
   CALA y sin soporte. El dueño no puede borrar su cuenta desde el panel (borraría
   todo); los miembros del equipo sí pueden borrar la suya.
 - **Tema "Amapa"** (colores del panel anterior) por defecto; los temas de CALA
-  siguen disponibles en Configuración → Apariencia.
+  siguen disponibles en Configuración → Apariencia. Vive completo en
+  `cala/styles/amapa.css`, que se importa al final.
+- **Precios inteligentes**: sugerencias, límites por espacio, pronóstico y año
+  contra año, sin IA y sin plan. Nada cambia de precio hasta que alguien lo
+  aplica. **Precio por lote** está en Tarifas y restricciones.
+- **Temporada alta** en amarillo en calendarios, tarifas y precios. Desde el 1 de
+  septiembre el cron de calendarios busca el calendario escolar de la SEP del
+  ciclo siguiente (`lib/cala/seasons.ts`); mientras no lo tenga, usa fechas
+  calculadas.
 - **Casa y departamentos**: "Casa completa" es la unidad padre de Tierra, Agua y
   Aire, así que reservar una cierra las otras (como antes).
 - **Cargo con tarjeta**: los espacios que tenían "comisión de Stripe" conservan el

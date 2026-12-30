@@ -52,7 +52,7 @@ export function Settings() {
             ["ink", "CALA Ink", "#0c2020", "#70aaa5", "#142f2f"],
             ["sand", "Sand", "#eee6da", "#2f7773", "#fffaf1"],
             ["pacific", "Pacific", "#245e5b", "#f5f2ea", "#2b6b67"],
-            ["amapa", "Amapa", "#603943", "#e6b3c0", "#6b444e"],
+            ["amapa", "Amapa", "#603943", "#f2ccd5", "#6b444e"],
           ].map(([id, name, bg, accent, surface]) => (
             <button
               key={id}

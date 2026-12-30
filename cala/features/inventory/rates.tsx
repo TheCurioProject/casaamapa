@@ -13,6 +13,9 @@ import { addDays, nights } from "@/cala/domain/shared/dates";
 import { parseMoney, moneyInput } from "@/cala/domain/shared/money";
 import { useI18n } from "@/cala/lib/i18n";
 import type { InventoryType, RateDay } from "@/cala/domain/model";
+import { seasonMark } from "@/cala/features/reservations/calendar-shared";
+import { SeasonLegend } from "@/cala/features/reservations/season-legend";
+import { BulkPriceDialog } from "./bulk-price";
 
 /**
  * Tarifas y restricciones · month grid (Smoobu-style).
@@ -68,6 +71,7 @@ export function Rates() {
   const [optimistic, setOptimistic] = useState<Record<string, number>>({});
   const [rulesFor, setRulesFor] = useState<string | null>(null);
   const [newPlan, setNewPlan] = useState(false);
+  const [bulk, setBulk] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const days = useMemo(() => daysOfMonth(month), [month]);
   const editable = can("rates.write");
@@ -176,10 +180,18 @@ export function Rates() {
         )}
       >
         {editable && (
-          <button className="button secondary" onClick={() => setNewPlan(true)}>
-            <Icon name="plus" />
-            {tr("Nuevo plan")}
-          </button>
+          <div className="rates-actions">
+            <button className="button secondary" onClick={() => setNewPlan(true)}>
+              <Icon name="plus" />
+              {tr("Nuevo plan")}
+            </button>
+            {plan && types.length > 0 && (
+              <button className="button primary" onClick={() => setBulk(true)}>
+                <Icon name="rates" />
+                {tr("Precio por lote")}
+              </button>
+            )}
+          </div>
         )}
       </SectionTitle>
       <div className="panel rates-panel">
@@ -263,8 +275,10 @@ export function Rates() {
                         key={date}
                         scope="col"
                         data-date={date}
+                        title={seasonMark(date, property?.country, tr).label}
                         className={[
                           "rates-day",
+                          seasonMark(date, property?.country, tr).className,
                           dow === 0 || dow === 6 ? "weekend" : "",
                           date === data.today ? "today" : "",
                           date < data.today ? "past" : "",
@@ -318,6 +332,7 @@ export function Rates() {
                             key={date}
                             className={[
                               "rates-cell",
+                              seasonMark(date, property?.country, tr).className,
                               dow === 0 || dow === 6 ? "weekend" : "",
                               date === data.today ? "today" : "",
                               past ? "past" : "",
@@ -415,6 +430,7 @@ export function Rates() {
             </table>
           </div>
         )}
+        <SeasonLegend start={month} end={shiftMonth(month, 1)} country={property?.country} />
         <p className="rates-hint">
           <Icon name="info" size={14} />
           {tr(
@@ -429,6 +445,17 @@ export function Rates() {
           currency={currency}
           cell={cell}
           onClose={() => setRulesFor(null)}
+        />
+      )}
+      {bulk && (
+        <BulkPriceDialog
+          types={types}
+          plan={plan}
+          planName={plans.length > 1 ? (plans.find((p) => p.id === plan)?.name ?? "") : ""}
+          month={month}
+          currency={currency}
+          cell={cell}
+          onClose={() => setBulk(false)}
         />
       )}
       {newPlan && (

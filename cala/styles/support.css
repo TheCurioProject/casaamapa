@@ -41,8 +41,7 @@
   accent-color: var(--accent);
 }
 [data-theme="ink"] .cala-admin :is(.cancel-reasons, .support-kinds) label:has(input:checked),
-[data-theme="pacific"] .cala-admin :is(.cancel-reasons, .support-kinds) label:has(input:checked),
-[data-theme="amapa"] .cala-admin :is(.cancel-reasons, .support-kinds) label:has(input:checked) {
+[data-theme="pacific"] .cala-admin :is(.cancel-reasons, .support-kinds) label:has(input:checked) {
   color: var(--text);
 }
 .cala-admin .cancel-intro {

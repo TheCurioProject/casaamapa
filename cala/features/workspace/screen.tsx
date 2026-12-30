@@ -17,6 +17,7 @@ const Calendar = lazy(() => import("@/cala/features/reservations/calendar").then
 const Inventory = lazy(() => import("@/cala/features/inventory/screen").then((m) => m.Inventory));
 const Rates = lazy(() => import("@/cala/features/inventory/rates").then((m) => m.Rates));
 const Onboarding = lazy(() => import("@/cala/features/onboarding/screen").then((m) => m.Onboarding));
+const Pricing = lazy(() => import("@/cala/features/pricing/screen").then((m) => m.Pricing));
 const Channels = lazy(() => import("@/cala/features/integrations/channels").then((m) => m.Channels));
 const Jobs = lazy(() => import("@/cala/features/integrations/jobs").then((m) => m.Jobs));
 const Operations = lazy(() => import("@/cala/features/operations/screen").then((m) => m.Operations));
@@ -45,6 +46,8 @@ export function WorkspaceScreen({ section }: { section: string }) {
       return <Inventory />;
     case "tarifas":
       return <Rates />;
+    case "precios":
+      return <Pricing />;
     case "onboarding":
       return <Onboarding />;
     case "canales":

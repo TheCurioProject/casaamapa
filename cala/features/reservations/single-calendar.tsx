@@ -17,7 +17,9 @@ import { Icon } from "@/cala/components/ui/primitives";
 import { money, shortDate, statusLabels, uiLocale } from "@/cala/lib/format";
 import { guestName } from "./components";
 import type { CalendarRange } from "./calendar-actions";
-import { calendarRows, haptic, monthDays, monthLabel } from "./calendar-shared";
+import { calendarRows, haptic, monthDays, monthLabel, seasonMark } from "./calendar-shared";
+import { SeasonLegend } from "./season-legend";
+import { useI18n } from "@/cala/lib/i18n";
 
 type Selection = { start: string; end: string | null };
 
@@ -50,6 +52,7 @@ export function SingleCalendar({
 }) {
   const fieldId = useId();
   const { data, can, command } = useWorkspace();
+  const { t } = useI18n();
   const [unitId, setUnitId] = useState(units[0]?.id ?? "");
   const [sel, setSel] = useState<Selection | null>(null);
   const [hover, setHover] = useState<string | null>(null);
@@ -75,6 +78,7 @@ export function SingleCalendar({
     (p) => p.propertyId === unit.propertyId && p.active,
   );
   const property = data.properties.find((p) => p.id === unit.propertyId);
+  const country = property?.country;
   const currency = property?.currency ?? "MXN";
   const rate = (day: string) => {
     const d = data.rateDays.find(
@@ -634,8 +638,8 @@ export function SingleCalendar({
                       key={day}
                       type="button"
                       role="gridcell"
-                      className={`sc-day${past ? " is-past" : ""}${day === data.today ? " is-today" : ""}${stay ? " is-booked" : ""}${block && !stay ? ` is-blocked ota-${source!.key}` : ""}${r.closed && !stay && !block ? " is-closed" : ""}${inRange(day) ? " in-range" : ""}${start ? " is-start" : ""}${endDay ? " is-end" : ""}${shake === day ? " is-shake" : ""}`}
-                      aria-label={`${day}${stay ? `, reservada${own ? ` por ${guestName(data.guests, stay.guestId)}` : ""}` : block ? `, bloqueada (${source!.name})` : `, libre, ${money(r.amount, currency)}`}`}
+                      className={`sc-day${seasonMark(day, country, t).className}${past ? " is-past" : ""}${day === data.today ? " is-today" : ""}${stay ? " is-booked" : ""}${block && !stay ? ` is-blocked ota-${source!.key}` : ""}${r.closed && !stay && !block ? " is-closed" : ""}${inRange(day) ? " in-range" : ""}${start ? " is-start" : ""}${endDay ? " is-end" : ""}${shake === day ? " is-shake" : ""}`}
+                      aria-label={`${day}${stay ? `, reservada${own ? ` por ${guestName(data.guests, stay.guestId)}` : ""}` : block ? `, bloqueada (${source!.name})` : `, libre, ${money(r.amount, currency)}`}${seasonMark(day, country, t).label ? ` · ${seasonMark(day, country, t).label}` : ""}`}
                       aria-selected={start || endDay}
                       onMouseEnter={() => setHover(day)}
                       onClick={() => {
@@ -693,6 +697,7 @@ export function SingleCalendar({
               </div>
             </section>
           ))}
+          <SeasonLegend start={months[0]} end={shiftMonth(months[months.length - 1], 1)} country={country} />
           {notice && (
             <p className="notice warning sc-notice" role="alert">
               {notice}

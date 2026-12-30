@@ -3269,3 +3269,230 @@
   border-radius: 50%;
   background: var(--ota);
 }
+
+/* ====================================================================== */
+/* Temporada alta · a light yellow wash, the same on every calendar.      */
+/* A background image, so it sits over weekends and under selections.     */
+/* ====================================================================== */
+.cala-admin {
+  --season: color-mix(in srgb, #f2bd2c 17%, transparent);
+  --season-line: color-mix(in srgb, #d99a00 55%, transparent);
+}
+[data-theme="ink"] .cala-admin,
+.cala-admin[data-theme="ink"],
+[data-theme="pacific"] .cala-admin,
+.cala-admin[data-theme="pacific"] {
+  --season: color-mix(in srgb, #ffd65c 15%, transparent);
+  --season-line: color-mix(in srgb, #ffd65c 60%, transparent);
+}
+.cala-admin .mc-day.is-season,
+.cala-admin .mc-cell.is-season:not(.is-selected):not(.is-blocked),
+.cala-admin .sc-day.is-season:not(.in-range):not(.is-start):not(.is-end):not(.is-blocked):not(.is-closed),
+.cala-admin .calendar-month-days button.is-season:not(.blocked),
+.cala-admin .m-month-grid button.is-season:not(.selected),
+.cala-admin .m-week-strip button.is-season:not(.active),
+.cala-admin .rates-cell.is-season:not(.is-closed) {
+  background-image: linear-gradient(var(--season), var(--season));
+}
+.cala-admin .rates-grid thead th.is-season {
+  background-image:
+    linear-gradient(var(--season), var(--season)),
+    linear-gradient(var(--table-head), var(--table-head));
+}
+.cala-admin .mc-day.is-season,
+.cala-admin .rates-grid thead th.is-season {
+  box-shadow: inset 0 -2px 0 var(--season-line);
+}
+.cala-admin .season-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: calc(12px * var(--cala-fs, 1));
+  line-height: 1.4;
+}
+.cala-admin .season-legend i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--season-line);
+  border-radius: 5px;
+  background: var(--season);
+}
+.cala-admin .season-legend b {
+  color: var(--text);
+  font-weight: 600;
+}
+.cala-admin .rates-panel > .season-legend {
+  margin: 0;
+  padding: 12px 20px;
+}
+
+/* ====================================================================== */
+/* Tarifas · precio por lote                                              */
+/* ====================================================================== */
+.cala-admin .rates-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cala-admin .bulk {
+  display: grid;
+  gap: 20px;
+}
+.cala-admin .bulk fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cala-admin .bulk legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-weight: 650;
+}
+.cala-admin .bulk .field {
+  min-width: 0;
+  margin: 0;
+}
+.cala-admin .bulk .field input,
+.cala-admin .bulk .field select {
+  width: 100%;
+  min-width: 0;
+}
+.cala-admin .bulk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cala-admin .bulk-chip {
+  min-height: 38px;
+  max-width: 100%;
+  padding: 0 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: calc(13px * var(--cala-fs, 1));
+  cursor: pointer;
+}
+.cala-admin .bulk-chip.is-season {
+  border-color: var(--season-line);
+  background-image: linear-gradient(var(--season), var(--season));
+}
+.cala-admin .bulk-chip[aria-pressed="true"],
+.cala-admin .bulk-week button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.cala-admin .bulk-chip:focus-visible,
+.cala-admin .bulk-week button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.cala-admin .bulk-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.cala-admin .bulk-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 420px;
+}
+.cala-admin .bulk-week button {
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cala-admin .segmented-control.bulk-mode {
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+}
+.cala-admin .bulk-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(12.5px * var(--cala-fs, 1));
+  line-height: 1.45;
+}
+.cala-admin .bulk-preview {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--subtle);
+}
+.cala-admin .bulk-preview ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.cala-admin .bulk-preview li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 14px;
+}
+.cala-admin .bulk-preview s {
+  margin-right: 6px;
+  color: var(--muted);
+}
+.cala-admin .bulk .notice {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .cala-admin .rates-actions {
+    width: 100%;
+  }
+  .cala-admin .rates-actions .button {
+    flex: 1;
+  }
+  .cala-admin .rates-panel > .season-legend {
+    padding: 10px 14px;
+  }
+  .cala-admin .bulk-chip {
+    min-height: 44px;
+  }
+  .cala-admin .bulk-scroll {
+    flex-wrap: nowrap;
+    margin-inline: -4px;
+    padding: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cala-admin .bulk-scroll .bulk-chip {
+    flex: none;
+  }
+  .cala-admin .bulk-dates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cala-admin .bulk-week {
+    max-width: none;
+  }
+}
+@media (max-width: 359px) {
+  .cala-admin .bulk-dates {
+    grid-template-columns: 1fr;
+  }
+}
+/* Single calendar: under the months, not as one more of them. */
+.cala-admin .sc-months > .season-legend {
+  grid-column: 1 / -1;
+  margin: 0;
+}

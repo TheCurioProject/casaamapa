@@ -39,7 +39,11 @@ import {
   useCoarsePointer,
   useStoredChoice,
   weekday,
+  seasonMark,
 } from "./calendar-shared";
+import { SeasonLegend } from "./season-legend";
+import { seasonOn } from "@/cala/domain/calendar/seasons";
+import { useI18n } from "@/cala/lib/i18n";
 
 const guideStates = ["shown", "hidden"] as const;
 
@@ -152,6 +156,8 @@ export function MultiCalendar({
   onMove: (move: Move) => void;
 }) {
   const { data, can } = useWorkspace();
+  const { t } = useI18n();
+  const country = data.properties.find((p) => p.id === (units[0]?.propertyId ?? data.currentPropertyId))?.country;
   const coarsePointer = useCoarsePointer();
   // A real touch also switches the hints, whatever the media query reported.
   const [touchSeen, setTouchSeen] = useState(false);
@@ -918,8 +924,8 @@ export function MultiCalendar({
                   <div
                     key={d}
                     data-mc-day={d}
-                    className={`mc-day${d === data.today ? " is-today" : ""}${isWeekend(d) ? " is-weekend" : ""}${d < data.today ? " is-past" : ""}${monthFirst ? " is-month-start" : ""}`}
-                    title={monthFirst ? `${weekday(d)} ${shortDate(d)}` : undefined}
+                    className={`mc-day${seasonMark(d, country, t).className}${d === data.today ? " is-today" : ""}${isWeekend(d) ? " is-weekend" : ""}${d < data.today ? " is-past" : ""}${monthFirst ? " is-month-start" : ""}`}
+                    title={[monthFirst && `${weekday(d)} ${shortDate(d)}`, seasonMark(d, country, t).label].filter(Boolean).join(" · ") || undefined}
                   >
                     <small data-no-translate={monthFirst || undefined}>
                       {monthFirst ? monthShort(d) : weekday(d)}
@@ -992,7 +998,7 @@ export function MultiCalendar({
                         type="button"
                         tabIndex={-1}
                         data-mc-cell
-                        className={`mc-cell${day.endsWith("-01") ? " is-month-start" : ""}${day === data.today ? " is-today" : ""}${c.related && !c.reserved ? " is-related" : ""}${isWeekend(day) ? " is-weekend" : ""}${day < data.today ? " is-past" : ""}${c.block ? " is-blocked" : ""}${busy ? " is-busy" : ""}${inSelection ? " is-selected" : ""}${pressing === `cell:${u.id}:${day}` ? " is-pressing" : ""}`}
+                        className={`mc-cell${seasonOn(day, country) ? " is-season" : ""}${day.endsWith("-01") ? " is-month-start" : ""}${day === data.today ? " is-today" : ""}${c.related && !c.reserved ? " is-related" : ""}${isWeekend(day) ? " is-weekend" : ""}${day < data.today ? " is-past" : ""}${c.block ? " is-blocked" : ""}${busy ? " is-busy" : ""}${inSelection ? " is-selected" : ""}${pressing === `cell:${u.id}:${day}` ? " is-pressing" : ""}`}
                         style={{ gridColumn: i + 1, gridRow: 1 }}
                         aria-disabled={busy || (!c.block && !writable)}
                         aria-label={`${c.block ? "Bloqueada" : busy ? "Ocupada" : "Libre"} · ${u.name} · ${day}`}
@@ -1145,6 +1151,7 @@ export function MultiCalendar({
           ))}
         </div>
       </div>
+      <SeasonLegend start={days[0]} end={addDays(days[days.length - 1], 1)} country={country} />
       <div className="mc-foot">
         <p
           className={`mc-status${status ? ` tone-${status.tone}` : ""}`}

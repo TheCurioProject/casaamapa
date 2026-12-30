@@ -12,7 +12,9 @@ import {
 } from "@/cala/domain/calendar/layout";
 import { addDays } from "@/cala/domain/shared/dates";
 import { guestName } from "./components";
-import { calendarRows } from "./calendar-shared";
+import { SeasonLegend } from "./season-legend";
+import { useI18n } from "@/cala/lib/i18n";
+import { calendarRows, seasonMark } from "./calendar-shared";
 import type { CalendarRange } from "./calendar-actions";
 import { shortDate } from "@/cala/lib/format";
 
@@ -35,6 +37,7 @@ export function CalendarOverview({
 }) {
   const fieldId = useId();
   const { data, can } = useWorkspace();
+  const { t } = useI18n();
   const [unitId, setUnitId] = useState(units[0]?.id ?? ""),
     [selected, setSelected] = useState<string | null>(null);
   const unit = units.find((u) => u.id === unitId) ?? units[0];
@@ -52,6 +55,7 @@ export function CalendarOverview({
         description="Revisa los filtros o configura el inventario."
       />
     );
+  const country = data.properties.find((p) => p.id === unit.propertyId)?.country;
   const occupancy = selected
     ? unitOccupancy(data, unit.id, selected, addDays(selected, 1))
     : null;
@@ -133,8 +137,9 @@ export function CalendarOverview({
                       cells[target].focus();
                     }}
                     onClick={() => setSelected(day)}
-                    className={`${day.slice(0, 7) !== month.slice(0, 7) ? "outside" : ""} ${occupied ? "occupied" : ""} ${blocked ? `blocked ota-${blockSource(held.blocks[0]).key}` : ""} ${day === data.today ? "today" : ""}`}
-                    aria-label={`${day}, ${matching.length} estancias coincidentes${occupied ? ", ocupado" : ""}${blocked ? ", bloqueado" : ""}`}
+                    className={`${seasonMark(day, country, t).className} ${day.slice(0, 7) !== month.slice(0, 7) ? "outside" : ""} ${occupied ? "occupied" : ""} ${blocked ? `blocked ota-${blockSource(held.blocks[0]).key}` : ""} ${day === data.today ? "today" : ""}`}
+                    aria-label={`${day}, ${matching.length} estancias coincidentes${occupied ? ", ocupado" : ""}${blocked ? ", bloqueado" : ""}${seasonMark(day, country, t).label ? ` · ${seasonMark(day, country, t).label}` : ""}`}
+                    title={seasonMark(day, country, t).label}
                   >
                     <strong>{Number(day.slice(8))}</strong>
                     <small>
@@ -155,6 +160,7 @@ export function CalendarOverview({
           </section>
         ))}
       </div>
+      <SeasonLegend start={months[0]} end={addDays(months[months.length - 1], 31)} country={country} />
       <p className="muted calendar-view-note">
         Toca una fecha para revisar sus estancias. La salida es el primer día
         disponible; los filtros no liberan inventario ocupado.
