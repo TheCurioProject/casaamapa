@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWorkspace } from "@/cala/features/workspace/context";
 import {
   SectionTitle,
@@ -12,16 +12,19 @@ import { money, shortDate } from "@/cala/lib/format";
 import { addDays, nights } from "@/cala/domain/shared/dates";
 import { parseMoney, moneyInput } from "@/cala/domain/shared/money";
 import { useI18n } from "@/cala/lib/i18n";
+import { useWheelPan } from "@/cala/lib/use-wheel-pan";
 import type { InventoryType, RateDay } from "@/cala/domain/model";
 import { seasonMark } from "@/cala/features/reservations/calendar-shared";
 import { SeasonLegend } from "@/cala/features/reservations/season-legend";
 import { BulkPriceDialog } from "./bulk-price";
 
 /**
- * Tarifas y restricciones · month grid (Smoobu-style).
- * Every day of the month is a column and every sellable space a row. A tap on
- * a price edits that night in place; a tap on the space's name opens its
- * rules (date-range restrictions) and settings (base rate, capacity, name).
+ * Tarifas y restricciones · endless grid of nights (Smoobu-style).
+ * Every day is a column and every sellable space a row. Scrolling sideways
+ * keeps going into the next month and back into the previous one; the header
+ * follows the month in view. A tap on a price edits that night in place; a tap
+ * on the space's name opens its rules (date-range restrictions) and settings
+ * (base rate, capacity, name).
  */
 type Cell = {
   amountMinor: number;
@@ -34,6 +37,11 @@ type Cell = {
   custom: boolean;
 };
 
+/** Months kept rendered while scrolling sideways (the farthest are dropped). */
+const WINDOW_MONTHS = 5;
+/** Hard limit while a price is being edited (nothing is dropped then). */
+const WINDOW_MAX = 8;
+
 const monthStart = (date: string) => date.slice(0, 8) + "01";
 function shiftMonth(start: string, delta: number) {
   const [y, m] = start.split("-").map(Number);
@@ -45,19 +53,67 @@ function daysOfMonth(start: string) {
   const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return Array.from({ length: count }, (_, i) => addDays(start, i));
 }
-const compact = (minor: number) =>
-  new Intl.NumberFormat(
-    typeof document !== "undefined" && document.documentElement.lang === "en-US"
-      ? "en-US"
-      : "es-MX",
-    { maximumFractionDigits: minor % 100 ? 2 : 0 },
-  ).format(minor / 100);
+type Column = {
+  date: string;
+  /** "30 dic": spelled once per column, not once per cell. */
+  label: string;
+  name: string;
+  title?: string;
+  className: string;
+};
+/** The columns of the months around `month`. */
+function gridDays(
+  month: string,
+  span: { before: number; after: number },
+  today: string,
+  country: string | undefined,
+  locale: string,
+  tr: ReturnType<typeof useI18n>["t"],
+) {
+  // Formatters are slow to create and there are hundreds of cells: one each.
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale === "en" ? "en-US" : "es-MX", {
+      ...options,
+      timeZone: "UTC",
+    });
+  const weekday = format({ weekday: "short" });
+  const monthShort = format({ month: "short" });
+  const short = format({ day: "numeric", month: "short" });
+  const out: Column[] = [];
+  for (let i = -span.before; i <= span.after; i++)
+    for (const date of daysOfMonth(shiftMonth(month, i))) {
+      const noon = new Date(date + "T12:00:00Z");
+      const dow = noon.getUTCDay();
+      const first = date.endsWith("-01");
+      const season = seasonMark(date, country, tr);
+      const label = short.format(noon);
+      out.push({
+        date,
+        label,
+        // The 1st names its month, so the change is seen while scrolling.
+        name: (first ? monthShort : weekday).format(noon).replace(".", ""),
+        title:
+          [first && `${weekday.format(noon)} ${label}`, season.label]
+            .filter(Boolean)
+            .join(" · ") || undefined,
+        className: [
+          season.className,
+          dow === 0 || dow === 6 ? "weekend" : "",
+          date === today ? "today" : "",
+          date < today ? "past" : "",
+          first ? "month-start" : "",
+        ].join(" "),
+      });
+    }
+  return out;
+}
 
 export function Rates() {
   const { data, command, can, notify } = useWorkspace();
   const { t: tr, locale } = useI18n();
   const property = data.properties.find((p) => p.id === data.currentPropertyId);
   const currency = property?.currency ?? "MXN";
+  const country = property?.country;
   const types = data.inventoryTypes.filter(
     (t) => t.propertyId === data.currentPropertyId,
   );
@@ -65,15 +121,26 @@ export function Rates() {
     (p) => p.propertyId === data.currentPropertyId,
   );
   const [plan, setPlan] = useState(plans[0]?.id ?? "");
-  const [month, setMonth] = useState(monthStart(data.today));
+  // Where the grid lands (`at` repeats a landing on the same month), the
+  // months drawn around it and the month in view.
+  const [landing, setLanding] = useState({ month: monthStart(data.today), at: 0 });
+  const [span, setSpan] = useState({ before: 1, after: 1 });
+  const [month, setMonth] = useState(landing.month);
   const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
   const [optimistic, setOptimistic] = useState<Record<string, number>>({});
   const [rulesFor, setRulesFor] = useState<string | null>(null);
   const [newPlan, setNewPlan] = useState(false);
   const [bulk, setBulk] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const days = useMemo(() => daysOfMonth(month), [month]);
+  const days = gridDays(landing.month, span, data.today, country, locale, tr);
+  const whole = new Intl.NumberFormat(locale === "en" ? "en-US" : "es-MX", {
+    maximumFractionDigits: 0,
+  });
+  const cents = new Intl.NumberFormat(locale === "en" ? "en-US" : "es-MX", {
+    maximumFractionDigits: 2,
+  });
+  const compact = (minor: number) =>
+    (minor % 100 ? cents : whole).format(minor / 100);
   const editable = can("rates.write");
 
   const index = useMemo(() => {
@@ -99,20 +166,89 @@ export function Rates() {
     };
   };
 
-  // Land on today (or the first day) whenever the month changes.
+  const ready = types.length > 0 && Boolean(plan);
+  useWheelPan(scroller, ".rates-cell, .rates-day", ready);
+
+  function goTo(next: string) {
+    setEditing(null);
+    setSpan({ before: 1, after: 1 });
+    setMonth(next);
+    setLanding((l) => ({ month: next, at: l.at + 1 }));
+  }
+
+  // Land on today (or the 1st) when a month is chosen. Waits until the grid is
+  // wider than its box (styles may load late); the window only grows once
+  // landed, so the first position never pulls in extra months.
+  const landed = useRef(false);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const target = el.querySelector<HTMLElement>(
-      `[data-date="${month === monthStart(data.today) ? data.today : month}"]`,
-    );
-    const name = el.querySelector<HTMLElement>(".rates-name");
-    if (target)
-      el.scrollLeft = Math.max(
-        0,
-        target.offsetLeft - (name?.offsetWidth ?? 0) - 8,
-      );
-  }, [month, data.today]);
+    landed.current = false;
+    let done = false;
+    let raf = 0;
+    const land = () => {
+      if (done || el.scrollWidth <= el.clientWidth + 1) return;
+      done = true;
+      const target =
+        landing.month === monthStart(data.today) ? data.today : landing.month;
+      const head = el.querySelector<HTMLElement>(`[data-date="${target}"]`);
+      const name = el.querySelector<HTMLElement>(".rates-name");
+      if (head)
+        el.scrollLeft = Math.max(
+          0,
+          head.offsetLeft - (name?.offsetWidth ?? 0) - 8,
+        );
+      raf = requestAnimationFrame(() => {
+        landed.current = true;
+      });
+    };
+    land();
+    const observer = new ResizeObserver(land);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [landing, data.today, ready]);
+
+  // The day at the left edge and where it was, to keep it in place when months
+  // are added before it or dropped.
+  const keep = useRef<{ date: string; offset: number } | null>(null);
+  function scrolled() {
+    const el = scroller.current;
+    if (!el || !landed.current || keep.current) return;
+    const name = el.querySelector<HTMLElement>(".rates-name")?.offsetWidth ?? 0;
+    const width = (el.scrollWidth - name) / days.length;
+    if (!(width > 0)) return;
+    const dayAt = (x: number) =>
+      days[Math.max(0, Math.min(days.length - 1, Math.floor(x / width)))].date;
+    setMonth(monthStart(dayAt(el.scrollLeft + (el.clientWidth - name) / 2)));
+
+    const total = span.before + span.after + 1;
+    const full = total >= WINDOW_MONTHS && !editing;
+    if (total >= WINDOW_MAX && !full) return;
+    const right = el.scrollWidth - el.clientWidth - el.scrollLeft;
+    const next =
+      right < el.clientWidth * 0.75
+        ? { before: span.before - (full ? 1 : 0), after: span.after + 1 }
+        : el.scrollLeft < el.clientWidth * 0.5
+          ? { before: span.before + 1, after: span.after - (full ? 1 : 0) }
+          : null;
+    if (!next) return;
+    const date = dayAt(el.scrollLeft);
+    const head = el.querySelector<HTMLElement>(`[data-date="${date}"]`);
+    if (head) keep.current = { date, offset: head.offsetLeft - el.scrollLeft };
+    setSpan(next);
+  }
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const k = keep.current;
+    keep.current = null;
+    if (!el || !k) return;
+    const head = el.querySelector<HTMLElement>(`[data-date="${k.date}"]`);
+    if (head) el.scrollLeft = head.offsetLeft - k.offset;
+  }, [span]);
 
   async function saveNight(type: InventoryType, date: string, value: string) {
     const key = type.id + "|" + date;
@@ -155,7 +291,6 @@ export function Rates() {
   function begin(type: InventoryType, date: string) {
     if (!editable || date < data.today || !plan) return;
     setEditing(type.id + "|" + date);
-    setDraft(moneyInput(cell(type, date).amountMinor).replace(/\.00$/, ""));
   }
 
   const monthLabel = new Intl.DateTimeFormat(
@@ -164,10 +299,6 @@ export function Rates() {
   )
     .format(new Date(month + "T12:00:00Z"))
     .replace(/^./, (c) => c.toUpperCase());
-  const weekday = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "es-MX", {
-    weekday: "short",
-    timeZone: "UTC",
-  });
   const rulesType = types.find((t) => t.id === rulesFor);
 
   return (
@@ -200,7 +331,7 @@ export function Rates() {
             <button
               className="icon-button"
               aria-label={tr("Mes anterior")}
-              onClick={() => setMonth((m) => shiftMonth(m, -1))}
+              onClick={() => goTo(shiftMonth(month, -1))}
             >
               <Icon name="chevron-left" />
             </button>
@@ -208,14 +339,14 @@ export function Rates() {
             <button
               className="icon-button"
               aria-label={tr("Mes siguiente")}
-              onClick={() => setMonth((m) => shiftMonth(m, 1))}
+              onClick={() => goTo(shiftMonth(month, 1))}
             >
               <Icon name="chevron-right" />
             </button>
             {month !== monthStart(data.today) && (
               <button
                 className="button secondary rates-today"
-                onClick={() => setMonth(monthStart(data.today))}
+                onClick={() => goTo(monthStart(data.today))}
               >
                 {tr("Hoy")}
               </button>
@@ -257,7 +388,14 @@ export function Rates() {
             )}
           />
         ) : (
-          <div className="rates-scroller" ref={scroller}>
+          <div
+            className="rates-scroller"
+            ref={scroller}
+            role="group"
+            aria-label={tr("Tarifas y restricciones")}
+            tabIndex={0}
+            onScroll={scrolled}
+          >
             <table className="rates-grid">
               <caption className="sr-only">
                 {tr("Precio por noche en {currency}", { currency })}
@@ -268,31 +406,18 @@ export function Rates() {
                     <span>{tr("Alojamiento")}</span>
                     <small>{currency}</small>
                   </th>
-                  {days.map((date) => {
-                    const dow = new Date(date + "T12:00:00Z").getUTCDay();
-                    return (
-                      <th
-                        key={date}
-                        scope="col"
-                        data-date={date}
-                        title={seasonMark(date, property?.country, tr).label}
-                        className={[
-                          "rates-day",
-                          seasonMark(date, property?.country, tr).className,
-                          dow === 0 || dow === 6 ? "weekend" : "",
-                          date === data.today ? "today" : "",
-                          date < data.today ? "past" : "",
-                        ].join(" ")}
-                      >
-                        <small>
-                          {weekday
-                            .format(new Date(date + "T12:00:00Z"))
-                            .replace(".", "")}
-                        </small>
-                        <b>{Number(date.slice(8))}</b>
-                      </th>
-                    );
-                  })}
+                  {days.map((d) => (
+                    <th
+                      key={d.date}
+                      scope="col"
+                      data-date={d.date}
+                      title={d.title}
+                      className={"rates-day " + d.className}
+                    >
+                      <small data-no-translate>{d.name}</small>
+                      <b>{Number(d.date.slice(8))}</b>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -322,62 +447,38 @@ export function Rates() {
                           <Icon name="settings" size={15} />
                         </button>
                       </th>
-                      {days.map((date) => {
+                      {days.map(({ date, label, className }) => {
                         const c = cell(type, date);
                         const key = type.id + "|" + date;
-                        const dow = new Date(date + "T12:00:00Z").getUTCDay();
                         const past = date < data.today;
                         return (
                           <td
                             key={date}
                             className={[
                               "rates-cell",
-                              seasonMark(date, property?.country, tr).className,
-                              dow === 0 || dow === 6 ? "weekend" : "",
-                              date === data.today ? "today" : "",
-                              past ? "past" : "",
+                              className,
                               c.closed ? "is-closed" : "",
                               c.custom ? "is-custom" : "",
                               key in optimistic ? "is-saving" : "",
                             ].join(" ")}
                           >
                             {editing === key ? (
-                              <input
-                                className="rates-input"
-                                autoFocus
-                                inputMode="decimal"
-                                aria-label={tr("Precio de {name} el {date}", {
+                              <NightInput
+                                label={tr("Precio de {name} el {date}", {
                                   name: type.name,
-                                  date: shortDate(date),
+                                  date: label,
                                 })}
-                                value={draft}
-                                onFocus={(e) => e.currentTarget.select()}
-                                onChange={(e) => setDraft(e.target.value)}
-                                onBlur={() => {
+                                initial={moneyInput(c.amountMinor).replace(
+                                  /\.00$/,
+                                  "",
+                                )}
+                                onDone={(value, step) => {
                                   setEditing(null);
-                                  void saveNight(type, date, draft);
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") e.currentTarget.blur();
-                                  if (e.key === "Escape") {
-                                    setDraft(
-                                      moneyInput(c.amountMinor).replace(
-                                        /\.00$/,
-                                        "",
-                                      ),
-                                    );
-                                    setEditing(null);
-                                  }
-                                  if (e.key === "Tab") {
-                                    e.preventDefault();
-                                    void saveNight(type, date, draft);
-                                    const next = addDays(
-                                      date,
-                                      e.shiftKey ? -1 : 1,
-                                    );
-                                    if (days.includes(next)) begin(type, next);
-                                    else setEditing(null);
-                                  }
+                                  if (value !== null)
+                                    void saveNight(type, date, value);
+                                  const next = addDays(date, step);
+                                  if (step && days.some((d) => d.date === next))
+                                    begin(type, next);
                                 }}
                               />
                             ) : (
@@ -390,7 +491,7 @@ export function Rates() {
                                   past
                                     ? undefined
                                     : tr("Cambiar precio del {date}", {
-                                        date: shortDate(date),
+                                        date: label,
                                       })
                                 }
                               >
@@ -430,11 +531,11 @@ export function Rates() {
             </table>
           </div>
         )}
-        <SeasonLegend start={month} end={shiftMonth(month, 1)} country={property?.country} />
+        <SeasonLegend start={month} end={shiftMonth(month, 1)} country={country} />
         <p className="rates-hint">
           <Icon name="info" size={14} />
           {tr(
-            "Enter guarda · Esc cancela · Tab pasa al día siguiente. Los días pasados no se editan.",
+            "La rueda del ratón recorre los días sin fin. Enter guarda · Esc cancela · Tab pasa al día siguiente. Los días pasados no se editan.",
           )}
         </p>
       </div>
@@ -480,6 +581,49 @@ export function Rates() {
         </Modal>
       )}
     </>
+  );
+}
+
+/**
+ * The price being typed. Keeps its own text so a keystroke never redraws the
+ * grid, and finishes once: Enter or leaving saves, Esc cancels (null), Tab
+ * saves and moves a night forward or back (`step`).
+ */
+function NightInput({
+  label,
+  initial,
+  onDone,
+}: {
+  label: string;
+  initial: string;
+  onDone: (value: string | null, step: number) => void;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const finished = useRef(false);
+  const finish = (value: string | null, step = 0) => {
+    if (finished.current) return;
+    finished.current = true;
+    onDone(value, step);
+  };
+  return (
+    <input
+      className="rates-input"
+      autoFocus
+      inputMode="decimal"
+      aria-label={label}
+      value={draft}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => finish(draft)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") finish(draft);
+        if (e.key === "Escape") finish(null);
+        if (e.key === "Tab") {
+          e.preventDefault();
+          finish(draft, e.shiftKey ? -1 : 1);
+        }
+      }}
+    />
   );
 }
 

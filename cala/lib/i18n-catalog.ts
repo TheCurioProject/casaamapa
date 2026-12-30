@@ -453,8 +453,8 @@ export const catalog: Record<string, string> = {
   "Precio de {name} el {date}": "Price for {name} on {date}",
   "Cambiar precio del {date}": "Change price for {date}",
   "mínimo {n} noches": "minimum {n} nights",
-  "Enter guarda · Esc cancela · Tab pasa al día siguiente. Los días pasados no se editan.":
-    "Enter saves · Esc cancels · Tab moves to the next day. Past days can't be edited.",
+  "La rueda del ratón recorre los días sin fin. Enter guarda · Esc cancela · Tab pasa al día siguiente. Los días pasados no se editan.":
+    "The mouse wheel moves through the days endlessly. Enter saves · Esc cancels · Tab moves to the next day. Past days can't be edited.",
   "Nuevo plan de tarifas": "New rate plan",
   "Tarifa no reembolsable": "Non-refundable rate",
   "mín. {n} noches": "min. {n} nights",

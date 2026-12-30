@@ -2661,6 +2661,8 @@
   --rates-cell-w: 66px;
   overflow: auto;
   overscroll-behavior-x: contain;
+  /* A focused price never hides under the names column. */
+  scroll-padding-left: var(--rates-name-w);
   max-height: min(70vh, 720px);
   -webkit-overflow-scrolling: touch;
 }
@@ -2729,6 +2731,19 @@
   background: var(--accent);
   color: var(--on-accent);
 }
+/* The 1st of each month: where one month ends and the next begins. */
+.cala-admin .rates-grid .month-start {
+  border-left: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.cala-admin .rates-grid thead .month-start {
+  border-left-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.cala-admin .rates-day.month-start small {
+  color: var(--text);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 .cala-admin .rates-grid .past > * {
   opacity: 0.5;
 }
@@ -2744,14 +2759,17 @@
   text-align: left !important;
   box-shadow: 1px 0 0 var(--border), 8px 0 16px -14px #102a2a55;
 }
-.cala-admin thead .rates-corner {
+/* Above the days, which scroll under it. */
+.cala-admin .rates-grid thead th.rates-corner {
   z-index: 3;
+}
+.cala-admin thead .rates-corner {
   padding: 0 16px !important;
   font-size: calc(11px * var(--cala-fs-dense, 1));
   color: var(--muted);
 }
 .cala-admin .rates-corner small {
-  margin-left: 6px;
+  width: fit-content;
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--subtle);
